@@ -7,7 +7,7 @@ function character_user_job_setup()
 	state.MagicalDefenseMode:options('MDT', 'MDTReraise')
 	state.ResistDefenseMode:options('MEVA')
 	state.IdleMode:options('Normal', 'PDT','Refresh','Reraise')
-	state.Weapons:options('Foenaria','Montante','Naegling')
+	state.Weapons:options('Foenaria','Montante','Empy','Naegling')
 	state.ExtraMeleeMode = M{['description']='Extra Melee Mode','None'}
 	state.Passive = M{['description'] = 'Passive Mode','None','MP','Twilight'}
 
@@ -30,13 +30,13 @@ function init_gear_sets()
 	--------------------------------------
 	-- Precast Sets
 	-- Precast sets to enhance JAs
-	sets.precast.JA['Diabolic Eye'] = {}
+	sets.precast.JA['Diabolic Eye'] = {hands="Fall. Fin. Gaunt. +3"}
 	sets.precast.JA['Arcane Circle'] = {feet="Ig. Sollerets +3"}
 	sets.precast.JA['Souleater'] = {}
 	sets.precast.JA['Weapon Bash'] = {hands="Ig. Gauntlets +3"}
 	sets.precast.JA['Nether Void'] = {}
-	sets.precast.JA['Blood Weapon'] = {}
-	sets.precast.JA['Dark Seal'] = {}
+	sets.precast.JA['Blood Weapon'] = {body="Fall. Cuirass +2"}
+	sets.precast.JA['Dark Seal'] = {head="Fall. Burgeonet +2"}
 	sets.precast.JA['Last Resort'] = {}
 
 	-- Waltz set (chr and vit)
@@ -225,13 +225,14 @@ function init_gear_sets()
 
 	--Extra Special Sets
 
-	sets.buff['Dark Seal'] = {} --head="Fallen's Burgeonet +3"
+	sets.buff['Dark Seal'] = {head="Fallen's Burgeonet +2"}
 	sets.buff.Souleater = {head="Ig. Burgeonet +3"}
 	sets.buff.Doom = set_combine(sets.buff.Doom, {})
 	sets.TreasureHunter = set_combine(sets.TreasureHunter, {})
 
 	-- Weapons sets
 	sets.weapons.Foenaria = {main="Foenaria",sub="Dilet.'s Grip +1"}
+	sets.weapons.Empy = {main="SunBlade",sub="Dilet.'s Grip +1"}
 	sets.weapons.Montante = {main="Montante +1",sub="Dilet.'s Grip +1"}
 	sets.weapons.Naegling = {main="Naegling"}
 
