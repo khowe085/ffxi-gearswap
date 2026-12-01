@@ -69,20 +69,20 @@ function init_gear_sets()
 
 	-- Dark magic skill +86
 	sets.midcast['Dark Magic'] = {ammo="Pemphredo Tathlum",
-		head="Ig. Burgeonet +3",neck="Aesir Torque",ear1="Heathen's Earring",
+		head="Ig. Burgeonet +3",neck="Aesir Torque",ear1="Alabaster Earring",ear2="Heathen's Earring",
 		body="Heath. Cuirass +2",hands="Fall. Fin. Gaunt. +3",ring1="Stikini Ring",ring2="Stikini Ring",
 		back=gear.fc_jse_back,waist="Casso Sash",legs="Heath. Flanchard +2",feet="Ig. Sollerets +3"}
 
 	sets.midcast['Enfeebling Magic'] = {ammo="Pemphredo Tathlum",
-		head="Heath. Burgeon. +2",neck="Sanctity Necklace",ear1="Heathen's Earring",
+		head="Heath. Burgeon. +2",neck="Sanctity Necklace",ear1="Alabaster Earring",ear2="Heathen's Earring",
 		body="Ignominy Cuirass +3",hands="Heath. Gauntlets +2",ring1="Stikini Ring",ring2="Stikini Ring",
 		back=gear.fc_jse_back,waist="Eschan Stone",legs="Heath. Flanchard +2",feet="Ig. Sollerets +3"}
 
 	-- Dread Spikes scales with max HP; Heath. Cuirass +2 potency +45%
 	sets.midcast['Dread Spikes'] = {
-		head="Nyame Helm",ear2="Etiolation Earring",
-		body="Heath. Cuirass +2",hands="Nyame Gauntlets",ring2="Murky Ring",
-		legs="Nyame Flanchard",feet="Nyame Sollerets"}
+		head="Crepuscular Helm",neck="Sanctity Necklace",ear1="Alabaster Earring",ear2="Etiolation Earring",
+		body="Heath. Cuirass +2",hands="Nyame Gauntlets",ring1="K'ayres Ring",ring2="Murky Ring",
+		back="Trepidity Mantle",waist="Plat. Mog. Belt",legs="Nyame Flanchard",feet="Volte Spats"}
 
 	sets.midcast.Absorb = set_combine(sets.midcast['Dark Magic'], {})
 	sets.midcast['Absorb-TP'] = set_combine(sets.midcast.Absorb, {hands="Heath. Gauntlets +2"})
@@ -224,7 +224,7 @@ function init_gear_sets()
 
 	-- Engaged sets
 	sets.engaged = {ammo="Coiste Bodhar",
-		head="Heath. Burgeon. +2",neck="Asperity Necklace",ear1="Brutal Earring",ear2="Alabaster Earring",
+		head="Flam. Zucchetto +2",neck="Asperity Necklace",ear1="Brutal Earring",ear2="Alabaster Earring",
 		body="Crepuscular Mail",hands="Sulev. Gauntlets +2",ring1="Lehko's Ring",ring2="Murky Ring",
 		back=gear.stp_jse_back,waist="Sailfi Belt +1",legs="Ig. Flanchard +3",feet="Flam. Gambieras +2"}
 	sets.engaged.SomeAcc = set_combine(sets.engaged, {ear2="Heathen's Earring"})
