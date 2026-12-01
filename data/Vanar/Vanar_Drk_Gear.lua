@@ -2,7 +2,7 @@ function character_user_job_setup()
 	-- Options: Override default values
 	state.OffenseMode:options('Normal','SomeAcc','Acc','FullAcc','Fodder')
 	state.WeaponskillMode:options('Match','Normal','SomeAcc','Acc','FullAcc','Fodder')
-	state.HybridMode:options('Normal')
+	state.HybridMode:options('Normal','DT')
 	state.PhysicalDefenseMode:options('PDT', 'PDTReraise')
 	state.MagicalDefenseMode:options('MDT', 'MDTReraise')
 	state.ResistDefenseMode:options('MEVA')
@@ -17,7 +17,7 @@ function character_user_job_setup()
 	send_command('bind @` gs c cycle SkillchainMode')
 
 	gear.stp_jse_back = {name="Ankou's Mantle",augments={'DEX+20','Accuracy+20 Attack+20','Accuracy+10','"Store TP"+10','Damage taken-5%',}}
-	gear.fc_jse_back = {name="Ankou's Mantle",augments={'INT+20','Mag. Acc+20 /Mag. Dmg.+20','Mag. Acc.+10','"Fast Cast "+10',}}
+	gear.fc_jse_back = {name="Ankou's Mantle",augments={'INT+20','Mag. Acc+20 /Mag. Dmg.+20','Mag. Acc.+10','"Fast Cast"+10',}}
 	gear.str_wsd_jse_back = {name="Ankou's Mantle",augments={'STR+20','Accuracy+20 Attack+20','STR+10','Weapon skill damage +10%','Damage taken-5%',}}
 
 	select_default_macro_book()
@@ -34,7 +34,7 @@ function init_gear_sets()
 	sets.precast.JA['Arcane Circle'] = {feet="Ig. Sollerets +3"}
 	sets.precast.JA['Souleater'] = {}
 	sets.precast.JA['Weapon Bash'] = {hands="Ig. Gauntlets +3"}
-	sets.precast.JA['Nether Void'] = {}
+	sets.precast.JA['Nether Void'] = {legs="Heath. Flanchard +2"}
 	sets.precast.JA['Blood Weapon'] = {body="Fall. Cuirass +2"}
 	sets.precast.JA['Dark Seal'] = {head="Fall. Burgeonet +2"}
 	sets.precast.JA['Last Resort'] = {}
@@ -51,38 +51,43 @@ function init_gear_sets()
 
 	-- Fast cast sets for spells
 
+	-- FC 36
 	sets.precast.FC = {
-		ear1="Loquac. Earring",ear2="Etiolation Earring",
-		body="Nyame Mail",hands="Nyame Gauntlets",ring1="Prolix Ring",ring2="Murky Ring",
-		back=gear.fc_jse_back, waist="Flume Belt",legs="Enif Cosciales"}
+		head="Nyame Helm",ear1="Loquac. Earring",ear2="Etiolation Earring",
+		body="Fall. Cuirass +2",hands="Nyame Gauntlets",ring1="Prolix Ring",ring2="Naji's Loop",
+		back=gear.fc_jse_back,waist="Flume Belt",legs="Enif Cosciales",feet="Odyssean Greaves"}
+
+	-- FC 36; Dark magic casting time -11%
+	sets.precast.FC['Dark Magic'] = set_combine(sets.precast.FC, {head="Fall. Burgeonet +2"})
 
 	--sets.precast.FC.Impact = set_combine(sets.precast.FC, {head=empty,body="Twilight Cloak"})
 
 	-- Midcast Sets
-	sets.midcast.FastRecast = {
-		ear1="Loquac. Earring",ear2="Etiolation Earring",
-		body="Nyame Mail",hands="Nyame Gauntlets",ring1="Prolix Ring",ring2="Murky Ring",
-		back=gear.fc_jse_back,legs="Enif Cosciales"}
+	sets.midcast.FastRecast = set_combine(sets.precast.FC, {})
 
 	-- Specific spells
 
+	-- Dark magic skill +86
 	sets.midcast['Dark Magic'] = {ammo="Pemphredo Tathlum",
-		head="Ig. Burgeonet +3",neck="Aesir Torque",
-		body="Ignominy Cuirass +3",hands="Ig. Gauntlets +3",ring1="Stikini Ring",ring2="Stikini Ring",
-		back=gear.fc_jse_back,waist="Casso Sash",legs="Ig. Flanchard +3",feet="Ig. Sollerets +3"}
+		head="Ig. Burgeonet +3",neck="Aesir Torque",ear1="Heathen's Earring",
+		body="Heath. Cuirass +2",hands="Fall. Fin. Gaunt. +3",ring1="Stikini Ring",ring2="Stikini Ring",
+		back=gear.fc_jse_back,waist="Casso Sash",legs="Heath. Flanchard +2",feet="Ig. Sollerets +3"}
 
 	sets.midcast['Enfeebling Magic'] = {ammo="Pemphredo Tathlum",
-		head="Ig. Burgeonet +3",neck="Sanctity Necklace",
-		body="Ignominy Cuirass +3",hands="Ig. Gauntlets +3",ring1="Stikini Ring",ring2="Stikini Ring",
-		back=gear.fc_jse_back,waist="Eschan Stone",legs="Ig. Flanchard +3",feet="Ig. Sollerets +3"}
+		head="Heath. Burgeon. +2",neck="Sanctity Necklace",ear1="Heathen's Earring",
+		body="Ignominy Cuirass +3",hands="Heath. Gauntlets +2",ring1="Stikini Ring",ring2="Stikini Ring",
+		back=gear.fc_jse_back,waist="Eschan Stone",legs="Heath. Flanchard +2",feet="Ig. Sollerets +3"}
 
-	sets.midcast['Dread Spikes'] = set_combine(sets.midcast['Dark Magic'], {})
+	-- Dread Spikes scales with max HP; Heath. Cuirass +2 potency +45%
+	sets.midcast['Dread Spikes'] = {
+		head="Nyame Helm",ear2="Etiolation Earring",
+		body="Heath. Cuirass +2",hands="Nyame Gauntlets",ring2="Murky Ring",
+		legs="Nyame Flanchard",feet="Nyame Sollerets"}
+
 	sets.midcast.Absorb = set_combine(sets.midcast['Dark Magic'], {})
+	sets.midcast['Absorb-TP'] = set_combine(sets.midcast.Absorb, {hands="Heath. Gauntlets +2"})
 
-	sets.midcast.Stun = {ammo="Pemphredo Tathlum",
-		head="Ig. Burgeonet +3",neck="Aesir Torque",
-		body="Ignominy Cuirass +3",hands="Ig. Gauntlets +3",ring1="Stikini Ring",ring2="Stikini Ring",
-		back=gear.fc_jse_back,legs="Ig. Flanchard +3",feet="Ig. Sollerets +3"}
+	sets.midcast.Stun = set_combine(sets.midcast['Dark Magic'], {})
 
 	sets.midcast.Drain = set_combine(sets.midcast['Dark Magic'], {})
 
@@ -102,16 +107,25 @@ function init_gear_sets()
 
 	-- Weaponskill sets
 	-- Default set for any weaponskill that isn't any more specifically defined
+	-- WSD-heavy for single-hit and non-replicating WS, where WSD only lands on the first hit
 	sets.precast.WS = {ammo="Coiste Bodhar",
-			head="Nyame Helm",neck="Rep. Plat. Medal",ear1="Moonshade Earring",ear2="Alabaster Earring",
+			head="Nyame Helm",neck="Rep. Plat. Medal",ear1="Moonshade Earring",ear2="Heathen's Earring",
 			body="Ignominy Cuirass +3",hands="Nyame Gauntlets",ring1="Epaminondas's Ring",ring2="Karieyh Ring",
-			back=gear.str_wsd_jse_back,waist="Sailfi Belt +1",legs="Nyame Flanchard",feet="Nyame Sollerets"}
-	
-	
-	sets.precast.WS.SomeAcc = set_combine(sets.precast.WS, {})
-	sets.precast.WS.Acc = set_combine(sets.precast.WS, {})
-	sets.precast.WS.FullAcc = set_combine(sets.precast.WS, {})
+			back=gear.str_wsd_jse_back,waist="Sailfi Belt +1",legs="Nyame Flanchard",feet="Heath. Sollerets +2"}
+
+	sets.precast.WS.SomeAcc = set_combine(sets.precast.WS, {head="Heath. Burgeon. +2"})
+	sets.precast.WS.Acc = set_combine(sets.precast.WS.SomeAcc, {})
+	sets.precast.WS.FullAcc = set_combine(sets.precast.WS.Acc, {hands="Heath. Gauntlets +2",legs="Heath. Flanchard +2"})
 	sets.precast.WS.Fodder = set_combine(sets.precast.WS, {})
+
+	-- fTP-replicating multi-hit WS: fTP gorget/belt and multi-attack over WSD
+	sets.precast.WS.MultiHit = set_combine(sets.precast.WS, {
+		head="Heath. Burgeon. +2",neck="Fotia Gorget",ear2="Brutal Earring",
+		body="Nyame Mail",hands="Sulev. Gauntlets +2",waist="Fotia Belt",legs="Ig. Flanchard +3"})
+	sets.precast.WS.MultiHit.SomeAcc = set_combine(sets.precast.WS.MultiHit, {ear2="Heathen's Earring"})
+	sets.precast.WS.MultiHit.Acc = set_combine(sets.precast.WS.MultiHit.SomeAcc, {})
+	sets.precast.WS.MultiHit.FullAcc = set_combine(sets.precast.WS.MultiHit.Acc, {hands="Heath. Gauntlets +2",legs="Heath. Flanchard +2"})
+	sets.precast.WS.MultiHit.Fodder = set_combine(sets.precast.WS.MultiHit, {})
 
 
 	-- Specific weaponskill sets.  Uses the base set if an appropriate WSMod version isn't found.
@@ -151,17 +165,17 @@ function init_gear_sets()
 	sets.precast.WS['Insurgency'].FullAcc = set_combine(sets.precast.WS.FullAcc, {})
 	sets.precast.WS['Insurgency'].Fodder = set_combine(sets.precast.WS.Fodder, {})
 
-	sets.precast.WS['Entropy'] = set_combine(sets.precast.WS, {})
-	sets.precast.WS['Entropy'].SomeAcc = set_combine(sets.precast.WS.SomeAcc, {})
-	sets.precast.WS['Entropy'].Acc = set_combine(sets.precast.WS.Acc, {})
-	sets.precast.WS['Entropy'].FullAcc = set_combine(sets.precast.WS.FullAcc, {})
-	sets.precast.WS['Entropy'].Fodder = set_combine(sets.precast.WS.Fodder, {})
+	sets.precast.WS['Entropy'] = set_combine(sets.precast.WS.MultiHit, {})
+	sets.precast.WS['Entropy'].SomeAcc = set_combine(sets.precast.WS.MultiHit.SomeAcc, {})
+	sets.precast.WS['Entropy'].Acc = set_combine(sets.precast.WS.MultiHit.Acc, {})
+	sets.precast.WS['Entropy'].FullAcc = set_combine(sets.precast.WS.MultiHit.FullAcc, {})
+	sets.precast.WS['Entropy'].Fodder = set_combine(sets.precast.WS.MultiHit.Fodder, {})
 
-	sets.precast.WS['Resolution'] = set_combine(sets.precast.WS, {})
-	sets.precast.WS['Resolution'].SomeAcc = set_combine(sets.precast.WS.SomeAcc, {})
-	sets.precast.WS['Resolution'].Acc = set_combine(sets.precast.WS.Acc, {})
-	sets.precast.WS['Resolution'].FullAcc = set_combine(sets.precast.WS.FullAcc, {})
-	sets.precast.WS['Resolution'].Fodder = set_combine(sets.precast.WS.Fodder, {})
+	sets.precast.WS['Resolution'] = set_combine(sets.precast.WS.MultiHit, {})
+	sets.precast.WS['Resolution'].SomeAcc = set_combine(sets.precast.WS.MultiHit.SomeAcc, {})
+	sets.precast.WS['Resolution'].Acc = set_combine(sets.precast.WS.MultiHit.Acc, {})
+	sets.precast.WS['Resolution'].FullAcc = set_combine(sets.precast.WS.MultiHit.FullAcc, {})
+	sets.precast.WS['Resolution'].Fodder = set_combine(sets.precast.WS.MultiHit.Fodder, {})
 
 	-- Sets to return to when not performing an action.
 
@@ -177,29 +191,20 @@ function init_gear_sets()
 	-- sets.DayWSEars = {ear1="Brutal Earring",ear2="Moonshade Earring",}
 
 
-	sets.idle.Weak = set_combine(sets.idle, {head="Crepuscular Helm",body="Crepuscular Mail"})
-
-	sets.idle.Reraise = set_combine(sets.idle, {head="Crepuscular Helm",body="Crepuscular Mail"})
-
 	-- Defense sets
+	-- DT 51 + Alabaster Earring + Murky Ring
 	sets.defense.PDT = {
-		head="Nyame Helm",
-		body="Volte Haubert",
-		hands="Nyame Gauntlets",
-		legs="Nyame Flanchard",
-		feet="Nyame Sollerets",
-		waist="Flume Belt",
-		left_ear="Alabaster Earring",
-		left_ring="Murky Ring",
-	}
+		head="Nyame Helm",ear1="Alabaster Earring",
+		body="Heath. Cuirass +2",hands="Heath. Gauntlets +2",ring2="Murky Ring",
+		back=gear.stp_jse_back,waist="Flume Belt",legs="Heath. Flanchard +2",feet="Nyame Sollerets"}
 
 	sets.defense.PDTReraise = set_combine(sets.defense.PDT, {head="Crepuscular Helm",body="Crepuscular Mail"})
 
-	sets.defense.MDT = {}
+	sets.defense.MDT = set_combine(sets.defense.PDT, {ear2="Etiolation Earring"})
 
 	sets.defense.MDTReraise = set_combine(sets.defense.MDT, {head="Crepuscular Helm",body="Crepuscular Mail"})
 
-	sets.defense.MEVA = {}
+	sets.defense.MEVA = set_combine(sets.defense.MDT, {body="Nyame Mail",hands="Nyame Gauntlets",legs="Nyame Flanchard"})
 
 	-- Idle sets
 
@@ -210,29 +215,42 @@ function init_gear_sets()
 
 	sets.idle.PDT = set_combine(sets.idle, sets.defense.PDT)
 
+	sets.idle.Weak = set_combine(sets.idle, {head="Crepuscular Helm",body="Crepuscular Mail"})
+
+	sets.idle.Reraise = set_combine(sets.idle, {head="Crepuscular Helm",body="Crepuscular Mail"})
+
 	sets.Kiting = {legs="Carmine Cuisses +1"}
 	sets.passive.Reraise = {head="Crepuscular Helm",body="Crepuscular Mail"}
 
 	-- Engaged sets
 	sets.engaged = {ammo="Coiste Bodhar",
-		head="Flam. Zucchetto +2",neck="Asperity Necklace",ear1="Brutal Earring",ear2="Alabaster Earring",
+		head="Heath. Burgeon. +2",neck="Asperity Necklace",ear1="Brutal Earring",ear2="Alabaster Earring",
 		body="Crepuscular Mail",hands="Sulev. Gauntlets +2",ring1="Lehko's Ring",ring2="Murky Ring",
 		back=gear.stp_jse_back,waist="Sailfi Belt +1",legs="Ig. Flanchard +3",feet="Flam. Gambieras +2"}
-	sets.engaged.SomeAcc = {}
-	sets.engaged.Acc = {}
-	sets.engaged.FullAcc = {}
-	sets.engaged.Fodder = {}
+	sets.engaged.SomeAcc = set_combine(sets.engaged, {ear2="Heathen's Earring"})
+	sets.engaged.Acc = set_combine(sets.engaged.SomeAcc, {hands="Heath. Gauntlets +2",feet="Heath. Sollerets +2"})
+	sets.engaged.FullAcc = set_combine(sets.engaged.Acc, {body="Heath. Cuirass +2",legs="Heath. Flanchard +2"})
+	sets.engaged.Fodder = set_combine(sets.engaged, {})
+
+	-- DT 44 + Murky Ring
+	local engaged_dt = {head="Nyame Helm",body="Heath. Cuirass +2",hands="Heath. Gauntlets +2",ring2="Murky Ring",legs="Heath. Flanchard +2"}
+	sets.engaged.DT = set_combine(sets.engaged, engaged_dt)
+	sets.engaged.SomeAcc.DT = set_combine(sets.engaged.SomeAcc, engaged_dt)
+	sets.engaged.Acc.DT = set_combine(sets.engaged.Acc, engaged_dt)
+	sets.engaged.FullAcc.DT = set_combine(sets.engaged.FullAcc, engaged_dt)
+	sets.engaged.Fodder.DT = set_combine(sets.engaged.Fodder, engaged_dt)
 
 	--Extra Special Sets
 
-	sets.buff['Dark Seal'] = {head="Fallen's Burgeonet +2"}
+	sets.buff['Dark Seal'] = {head="Fall. Burgeonet +2"}
+	sets.buff['Nether Void'] = {legs="Heath. Flanchard +2"}
 	sets.buff.Souleater = {head="Ig. Burgeonet +3"}
 	sets.buff.Doom = set_combine(sets.buff.Doom, {})
 	sets.TreasureHunter = set_combine(sets.TreasureHunter, {})
 
 	-- Weapons sets
 	sets.weapons.Foenaria = {main="Foenaria",sub="Dilet.'s Grip +1"}
-	sets.weapons.Empy = {main="SunBlade",sub="Dilet.'s Grip +1"}
+	sets.weapons.Empy = {main="Sunblade",sub="Dilet.'s Grip +1"}
 	sets.weapons.Montante = {main="Montante +1",sub="Dilet.'s Grip +1"}
 	sets.weapons.Naegling = {main="Naegling"}
 

@@ -317,9 +317,17 @@ describe('DRK\'s Dark Seal and Nether Void gear', function()
         assert.equal('Nyame Gauntlets', hands_after('/ma "Drain II" <t>').hands)
     end)
 
-    pending('has sets.buff[\'Nether Void\'] over Drain II and Absorb-STR under Nether Void: job_post_midcast in '
-        .. 'data/DRK.lua tests (not spell.english == \'Dread Spikes\' and ...), which reads "(not x) == y" and is never '
-        .. 'true, so the set is never worn')
+    it('has sets.buff[\'Nether Void\'] over Drain II and Absorb-STR under Nether Void', function()
+        local function nether_void(gs) gs:gain_buff('Nether Void') end
+        assert.equal('Volte Hose', hands_after('/ma "Drain II" <t>', nether_void).legs)
+        assert.equal('Volte Hose', hands_after('/ma "Absorb-STR" <t>', nether_void).legs)
+    end)
+
+    it('has it over neither Dread Spikes nor a spell without Nether Void', function()
+        assert.are_not.equal('Volte Hose',
+            hands_after('/ma "Dread Spikes" <me>', function(gs) gs:gain_buff('Nether Void') end).legs)
+        assert.are_not.equal('Volte Hose', hands_after('/ma "Drain II" <t>').legs)
+    end)
 end)
 
 describe('DRK\'s weapon skill set', function()
