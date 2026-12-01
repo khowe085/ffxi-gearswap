@@ -70,7 +70,7 @@ function init_gear_sets()
 	-- Dark magic skill +86
 	sets.midcast['Dark Magic'] = {ammo="Pemphredo Tathlum",
 		head="Ig. Burgeonet +3",neck="Aesir Torque",ear1="Alabaster Earring",ear2="Heathen's Earring",
-		body="Heath. Cuirass +2",hands="Fall. Fin. Gaunt. +3",ring1="Stikini Ring",ring2="Stikini Ring",
+		body="Heath. Cuirass +3",hands="Fall. Fin. Gaunt. +3",ring1="Stikini Ring",ring2="Stikini Ring",
 		back=gear.fc_jse_back,waist="Casso Sash",legs="Heath. Flanchard +2",feet="Ig. Sollerets +3"}
 
 	sets.midcast['Enfeebling Magic'] = {ammo="Pemphredo Tathlum",
@@ -78,10 +78,10 @@ function init_gear_sets()
 		body="Ignominy Cuirass +3",hands="Heath. Gauntlets +2",ring1="Stikini Ring",ring2="Stikini Ring",
 		back=gear.fc_jse_back,waist="Eschan Stone",legs="Heath. Flanchard +2",feet="Ig. Sollerets +3"}
 
-	-- Dread Spikes scales with max HP; Heath. Cuirass +2 potency +45%
+	-- Dread Spikes scales with max HP; Heath. Cuirass +3 potency +45%
 	sets.midcast['Dread Spikes'] = {
 		head="Crepuscular Helm",neck="Sanctity Necklace",ear1="Alabaster Earring",ear2="Etiolation Earring",
-		body="Heath. Cuirass +2",hands="Nyame Gauntlets",ring1="K'ayres Ring",ring2="Murky Ring",
+		body="Heath. Cuirass +3",hands="Nyame Gauntlets",ring1="K'ayres Ring",ring2="Murky Ring",
 		back="Trepidity Mantle",waist="Plat. Mog. Belt",legs="Nyame Flanchard",feet="Volte Spats"}
 
 	sets.midcast.Absorb = set_combine(sets.midcast['Dark Magic'], {})
@@ -195,7 +195,7 @@ function init_gear_sets()
 	-- DT 51 + Alabaster Earring + Murky Ring
 	sets.defense.PDT = {
 		head="Nyame Helm",ear1="Alabaster Earring",
-		body="Heath. Cuirass +2",hands="Heath. Gauntlets +2",ring2="Murky Ring",
+		body="Heath. Cuirass +3",hands="Heath. Gauntlets +2",ring2="Murky Ring",
 		back=gear.stp_jse_back,waist="Flume Belt",legs="Heath. Flanchard +2",feet="Nyame Sollerets"}
 
 	sets.defense.PDTReraise = set_combine(sets.defense.PDT, {head="Crepuscular Helm",body="Crepuscular Mail"})
@@ -229,11 +229,11 @@ function init_gear_sets()
 		back=gear.stp_jse_back,waist="Sailfi Belt +1",legs="Ig. Flanchard +3",feet="Flam. Gambieras +2"}
 	sets.engaged.SomeAcc = set_combine(sets.engaged, {ear2="Heathen's Earring"})
 	sets.engaged.Acc = set_combine(sets.engaged.SomeAcc, {hands="Heath. Gauntlets +2",feet="Heath. Sollerets +2"})
-	sets.engaged.FullAcc = set_combine(sets.engaged.Acc, {body="Heath. Cuirass +2",legs="Heath. Flanchard +2"})
+	sets.engaged.FullAcc = set_combine(sets.engaged.Acc, {body="Heath. Cuirass +3",legs="Heath. Flanchard +2"})
 	sets.engaged.Fodder = set_combine(sets.engaged, {})
 
 	-- DT 44 + Murky Ring
-	local engaged_dt = {head="Nyame Helm",body="Heath. Cuirass +2",hands="Heath. Gauntlets +2",ring2="Murky Ring",legs="Heath. Flanchard +2"}
+	local engaged_dt = {head="Nyame Helm",body="Heath. Cuirass +3",hands="Heath. Gauntlets +2",ring2="Murky Ring",legs="Heath. Flanchard +2"}
 	sets.engaged.DT = set_combine(sets.engaged, engaged_dt)
 	sets.engaged.SomeAcc.DT = set_combine(sets.engaged.SomeAcc, engaged_dt)
 	sets.engaged.Acc.DT = set_combine(sets.engaged.Acc, engaged_dt)
