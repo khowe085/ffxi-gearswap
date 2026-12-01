@@ -8,10 +8,10 @@
 -------------------------------------------------------------------------------------------------------------------
 
 -- pull fills these, in this order, and stash empties them.
-local wardrobe_bags = {'wardrobe', 'wardrobe2'}
+local wardrobe_bags = {'wardrobe', 'wardrobe2', 'wardrobe3'}
 
 -- stash fills these, in this order.
-local stash_bags = {'case', 'sack', 'safe', 'safe2', 'storage', 'locker'}
+local stash_bags = {'wardrobe4', 'case', 'sack', 'safe', 'safe2', 'storage', 'locker'}
 
 -- Bags pull never takes from, besides the wardrobes above.
 local never_pull_from = {temporary = true, recycle = true}

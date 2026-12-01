@@ -30,10 +30,10 @@ end
 local unworn = {"Bunzi's Hat", "Bunzi's Rod", 'Kaykaus Mitra +1', 'Kishar Ring'}
 
 describe('gs stash', function()
-    it('moves the pieces of a job\'s file that are in the wardrobes and not worn to the case', function()
+    it('moves the pieces of a job\'s file that are in the wardrobes and not worn to the fourth wardrobe', function()
         local gs = boot()
         run(gs, 'gs stash whm')
-        assert.same(unworn, gs.game:bag_names('case'))
+        assert.same(unworn, gs.game:bag_names('wardrobe4'))
     end)
 
     it('leaves the worn pieces and what the file doesn\'t name where they are', function()
@@ -50,8 +50,8 @@ describe('gs stash', function()
             "GearSwap: Equipped, so they stay: Alaunus's Cape, Ammurapi Shield, Daybreak, Defending Ring, Etiolation Earring, "
                 .. 'Loricate Torque +1, Nyame Flanchard, Nyame Gauntlets, Nyame Helm, Nyame Mail, Nyame Sollerets, '
                 .. 'Staunch Tathlum +1, Stikini Ring +1, loquacious earring and platinum moogle belt.',
-            'GearSwap: stash is moving 4 pieces out of wardrobe and wardrobe2.',
-            'GearSwap: stash moved 4 pieces: 4 to case.',
+            'GearSwap: stash is moving 4 pieces out of wardrobe, wardrobe2 and wardrobe3.',
+            'GearSwap: stash moved 4 pieces: 4 to wardrobe4.',
         }, run(gs, 'gs stash whm'))
     end)
 
@@ -87,14 +87,14 @@ describe('gs stash', function()
     it('says so when a word is no job, and moves nothing', function()
         local gs = boot()
         assert.same({'GearSwap: stash: foo is not a job. Nothing moved.'}, run(gs, 'gs stash whm foo'))
-        assert.same({}, gs.game:bag_names('case'))
+        assert.same({}, gs.game:bag_names('wardrobe4'))
     end)
 
     it('says so when the job has no file, and moves nothing', function()
         local gs = plain.boot_corey({{name = 'Nyame Helm', bag = 'wardrobe2'}})
         assert.same({'GearSwap: stash cannot read the MON file: GearSwap finds no file for it. Nothing moved.'},
             run(gs, 'gs stash mon'))
-        assert.same({}, gs.game:bag_names('case'))
+        assert.same({}, gs.game:bag_names('wardrobe4'))
     end)
 
     it('says so when the job\'s file raises an error, and moves nothing', function()
@@ -103,32 +103,32 @@ describe('gs stash', function()
         assert.matches('^GearSwap: stash cannot read the DRK file: ', lines[1])
         assert.matches('the dark knight file is broken', lines[1])
         assert.matches('Nothing moved%.$', lines[1])
-        assert.same({}, gs.game:bag_names('case'))
+        assert.same({}, gs.game:bag_names('wardrobe4'))
     end)
 
     it('takes the job by its short name, in any case', function()
         local gs = boot()
         run(gs, 'gs stash Whm')
-        assert.same(unworn, gs.game:bag_names('case'))
+        assert.same(unworn, gs.game:bag_names('wardrobe4'))
     end)
 
     it('takes the job by its long name, in any case', function()
         local gs = boot({{name = 'Naegling', bag = 'wardrobe2'}})
         assert.equal('GearSwap: Testy_PLD.lua uses 6 pieces.', run(gs, 'gs stash PALADIN')[1])
-        assert.same({'Naegling'}, gs.game:bag_names('case'))
+        assert.same({'Naegling'}, gs.game:bag_names('wardrobe4'))
     end)
 
     it('takes a long name of two words in quotes', function()
         local gs = boot()
         run(gs, 'gs stash "White Mage"')
-        assert.same(unworn, gs.game:bag_names('case'))
+        assert.same(unworn, gs.game:bag_names('wardrobe4'))
     end)
 
     it('takes the pieces of two jobs\' files, and names both files', function()
         local gs = boot({{name = 'Naegling', bag = 'wardrobe2'}})
         local lines = run(gs, 'gs stash whm pld')
         assert.equal('GearSwap: Testy_WHM.lua and Testy_PLD.lua use 22 pieces.', lines[1])
-        assert.same({"Bunzi's Hat", "Bunzi's Rod", 'Kaykaus Mitra +1', 'Kishar Ring', 'Naegling'}, gs.game:bag_names('case'))
+        assert.same({"Bunzi's Hat", "Bunzi's Rod", 'Kaykaus Mitra +1', 'Kishar Ring', 'Naegling'}, gs.game:bag_names('wardrobe4'))
     end)
 
     it('names one file once when two words name the same job', function()
@@ -139,9 +139,9 @@ describe('gs stash', function()
     it('with unused moves what the file doesn\'t name, and leaves the pieces', function()
         local gs = boot({{name = 'Naegling', bag = 'wardrobe2'}})
         local lines = run(gs, 'gs stash whm unused')
-        assert.same({'Naegling'}, gs.game:bag_names('case'))
-        assert.equal('GearSwap: stash is moving 1 piece out of wardrobe and wardrobe2.', lines[#lines - 1])
-        assert.equal('GearSwap: stash moved 1 piece: 1 to case.', lines[#lines])
+        assert.same({'Naegling'}, gs.game:bag_names('wardrobe4'))
+        assert.equal('GearSwap: stash is moving 1 piece out of wardrobe, wardrobe2 and wardrobe3.', lines[#lines - 1])
+        assert.equal('GearSwap: stash moved 1 piece: 1 to wardrobe4.', lines[#lines])
         assert.equal(4, #gs.game:bag_names('wardrobe2'))
     end)
 
@@ -150,7 +150,7 @@ describe('gs stash', function()
         local lines = run(gs, 'gs stash whm unused')
         assert.equal('GearSwap: 1 piece stayed in the inventory.', lines[#lines])
         assert.same({'Bronze Bullet'}, gs.game:bag_names('inventory'))
-        assert.same({}, gs.game:bag_names('case'))
+        assert.same({}, gs.game:bag_names('wardrobe4'))
     end)
 
     pending('says no more of a piece that joined a stack in the inventory than that it stayed there: move_items in '
@@ -165,8 +165,25 @@ describe('gs stash', function()
         assert.equal(4, #gs.game:bag_names('wardrobe2'))
     end)
 
+    it('moves what doesn\'t fit in the fourth wardrobe to the case, after it', function()
+        local gs = boot()
+        gs.game.bags[12].max = 2
+        local lines = run(gs, 'gs stash whm')
+        assert.equal(2, #gs.game:bag_names('wardrobe4'))
+        assert.equal(2, #gs.game:bag_names('case'))
+        assert.equal('GearSwap: stash moved 4 pieces: 2 to wardrobe4 and 2 to case.', lines[#lines])
+    end)
+
+    it('empties the third wardrobe too', function()
+        local gs = boot(nil, {['Kishar Ring'] = 'wardrobe3'})
+        run(gs, 'gs stash whm')
+        assert.same({}, gs.game:bag_names('wardrobe3'))
+        assert.is_not_nil(gs.game:find_item('wardrobe4', 'Kishar Ring'))
+    end)
+
     it('moves what doesn\'t fit in the case to the sack, after it', function()
         local gs = boot()
+        gs.game.bags[12].max = 0
         gs.game.bags[7].max = 2
         local lines = run(gs, 'gs stash whm')
         assert.equal(2, #gs.game:bag_names('case'))
@@ -176,26 +193,29 @@ describe('gs stash', function()
 
     it('says why it stopped when there is no room, and how many did not move', function()
         local gs = boot()
+        gs.game.bags[12].max = 0
         gs.game.bags[7].max = 1
         gs.game.bags[6].max = 1
         local lines = run(gs, 'gs stash whm')
         assert.same({
             'GearSwap: stash moved 2 pieces: 1 to case and 1 to sack.',
-            'GearSwap: stash stopped: case and sack are full, and safe, safe2, storage and locker are out of reach. 2 pieces did not move.',
+            'GearSwap: stash stopped: wardrobe4, case and sack are full, and safe, safe2, storage and locker are out of reach. 2 pieces did not move.',
         }, {lines[#lines - 1], lines[#lines]})
     end)
 
     it('says the bags are out of reach when none can be reached', function()
         local gs = boot()
+        gs.game.bags[12].disabled = true
         gs.game.bags[7].disabled = true
         gs.game.bags[6].disabled = true
-        assert.same({'GearSwap: stash stopped: case, sack, safe, safe2, storage and locker are all out of reach.'},
+        assert.same({'GearSwap: stash stopped: wardrobe4, case, sack, safe, safe2, storage and locker are all out of reach.'},
             run(gs, 'gs stash whm'))
         assert.same({}, gs.game:bag_names('case'))
     end)
 
     it('leaves a bag that is closed and uses the next', function()
         local gs = boot()
+        gs.game.bags[12].disabled = true
         gs.game.bags[7].disabled = true
         run(gs, 'gs stash whm')
         assert.same(unworn, gs.game:bag_names('sack'))
@@ -221,7 +241,7 @@ describe('gs stash', function()
         local gs = boot()
         run(gs, 'gs stash whm')
         local lines = run(gs, 'gs pull whm')
-        assert.same({'GearSwap: pull is moving 4 pieces into wardrobe and wardrobe2.', 'GearSwap: pull moved 4 pieces: 4 to wardrobe.'},
+        assert.same({'GearSwap: pull is moving 4 pieces into wardrobe, wardrobe2 and wardrobe3.', 'GearSwap: pull moved 4 pieces: 4 to wardrobe.'},
             {lines[2], lines[3]})
     end)
 
@@ -253,6 +273,7 @@ describe('gs stash', function()
     describe('at a Nomad Moogle', function()
         it('can use the safe and the lockers too, not only the bags that are always there', function()
             local gs = boot()
+            gs.game.bags[12].max = 0
             gs.game.bags[7].max = 1
             gs.game.bags[6].max = 1
             gs.game:add_mob({name = 'Nomad Moogle', distance = 3 ^ 2})
@@ -272,17 +293,18 @@ describe('gs stash', function()
 
         it('can\'t use the storage, which only the Mog House has', function()
             local gs = boot()
-            for _, id in ipairs({7, 6, 1, 9, 4}) do
+            for _, id in ipairs({12, 7, 6, 1, 9, 4}) do
                 gs.game.bags[id].max = 0
             end
             gs.game:add_mob({name = 'Nomad Moogle', distance = 3 ^ 2})
             local lines = run(gs, 'gs stash whm')
             assert.same({}, gs.game:bag_names('storage'))
-            assert.matches('stopped: case, sack, safe, safe2 and locker are full, and storage is out of reach%.', lines[#lines])
+            assert.matches('stopped: wardrobe4, case, sack, safe, safe2 and locker are full, and storage is out of reach%.', lines[#lines])
         end)
 
         it('too far to talk to is no help', function()
             local gs = boot()
+            gs.game.bags[12].max = 0
             gs.game.bags[7].max = 1
             gs.game.bags[6].max = 1
             gs.game:add_mob({name = 'Nomad Moogle', distance = 10 ^ 2})
@@ -300,7 +322,7 @@ describe('gs stash', function()
     describe('in the Mog House', function()
         it('can use every bag there, the storage too', function()
             local gs = boot()
-            for _, id in ipairs({7, 6, 1, 9, 4}) do
+            for _, id in ipairs({12, 7, 6, 1, 9, 4}) do
                 gs.game.bags[id].max = 0
             end
             gs.game:set_info({mog_house = true})
@@ -344,7 +366,7 @@ describe('gs stash', function()
             assert.equal('GearSwap: RDM.lua uses 25 pieces.', lines[1])
             assert.same({'Atrophy Tabard +3', "Bunzi's Hat", "Bunzi's Rod", 'Crocea Mors', 'Kaykaus Mitra +1', 'Kishar Ring',
                 'Lethargy Sayon +3', 'Malignance Chapeau', 'Malignance Tabard', 'Naegling', "Sucellos's Cape"},
-                gs.game:bag_names('case'))
+                gs.game:bag_names('wardrobe4'))
             assert.same({'gs stash rdm'}, gs:commands())
             assert.same({}, gs:typed())
             assert.same({}, gs:traffic())
@@ -353,7 +375,7 @@ describe('gs stash', function()
         it('reads it as the main job it is for', function()
             local gs = boot({{name = 'Nyame Helm', bag = 'wardrobe2'}})
             run(gs, 'gs stash pld')
-            assert.same({'Nyame Helm'}, gs.game:bag_names('case'))
+            assert.same({'Nyame Helm'}, gs.game:bag_names('wardrobe4'))
             assert.is_not_nil(gs.game:find_item('wardrobe2', "Bunzi's Hat"))
         end)
 
@@ -464,7 +486,7 @@ describe('gs pull', function()
             gs.game:find_item('wardrobe', 'Kishar Ring') and 'Kishar Ring'})
         assert.same({}, gs.game:bag_names('case'))
         assert.same({}, gs.game:bag_names('sack'))
-        assert.same({'GearSwap: Testy_WHM.lua uses 19 pieces.', 'GearSwap: pull is moving 2 pieces into wardrobe and wardrobe2.',
+        assert.same({'GearSwap: Testy_WHM.lua uses 19 pieces.', 'GearSwap: pull is moving 2 pieces into wardrobe, wardrobe2 and wardrobe3.',
             'GearSwap: pull moved 2 pieces: 2 to wardrobe.'}, lines)
     end)
 
@@ -481,6 +503,16 @@ describe('gs pull', function()
         run(gs, 'gs pull whm')
         assert.is_not_nil(gs.game:find_item('wardrobe2', "Bunzi's Hat"))
         assert.is_not_nil(gs.game:find_item('wardrobe2', 'Kishar Ring'))
+    end)
+
+    it('fills the third wardrobe once the first two are full', function()
+        local gs = boot(nil, {["Bunzi's Hat"] = 'case', ['Kishar Ring'] = 'case'})
+        gs.game.bags[8].max = 15
+        gs.game.bags[10].max = 2
+        local lines = run(gs, 'gs pull whm')
+        assert.is_not_nil(gs.game:find_item('wardrobe3', "Bunzi's Hat"))
+        assert.is_not_nil(gs.game:find_item('wardrobe3', 'Kishar Ring'))
+        assert.equal('GearSwap: pull moved 2 pieces: 2 to wardrobe3.', lines[#lines])
     end)
 
     it('says how many went to each wardrobe', function()
@@ -516,11 +548,17 @@ describe('gs pull', function()
         assert.is_not_nil(gs.game:find_item('wardrobe', 'Kishar Ring'))
     end)
 
-    it('takes from another wardrobe, which is a bag in reach too', function()
-        local gs = boot(nil, {['Kishar Ring'] = 'wardrobe3'})
+    it('takes from the fourth wardrobe, which stash fills', function()
+        local gs = boot(nil, {['Kishar Ring'] = 'wardrobe4'})
         run(gs, 'gs pull whm')
-        assert.is_not_nil(gs.game:find_item('wardrobe2', 'Kishar Ring') or gs.game:find_item('wardrobe', 'Kishar Ring'))
-        assert.same({}, gs.game:bag_names('wardrobe3'))
+        assert.is_not_nil(gs.game:find_item('wardrobe', 'Kishar Ring'))
+        assert.same({}, gs.game:bag_names('wardrobe4'))
+    end)
+
+    it('leaves a piece that is in the third wardrobe there', function()
+        local gs = boot(nil, {['Kishar Ring'] = 'wardrobe3'})
+        assert.same({'GearSwap: Testy_WHM.lua uses 19 pieces.', 'GearSwap: pull: nothing to move.'}, run(gs, 'gs pull whm'))
+        assert.same({'Kishar Ring'}, gs.game:bag_names('wardrobe3'))
     end)
 
     it('says a piece that is worn in another bag stays there', function()
@@ -567,15 +605,17 @@ describe('gs pull', function()
         local gs = boot(nil, {['Kishar Ring'] = 'case'})
         gs.game.bags[8].max = 15
         gs.game.bags[10].max = 3
+        gs.game.bags[11].max = 0
         local lines = run(gs, 'gs pull whm')
-        assert.equal('GearSwap: pull stopped: wardrobe and wardrobe2 are full. 1 piece did not move.', lines[#lines])
+        assert.equal('GearSwap: pull stopped: wardrobe, wardrobe2 and wardrobe3 are full. 1 piece did not move.', lines[#lines])
     end)
 
     it('says the wardrobes are out of reach when they are closed', function()
         local gs = boot(nil, {['Kishar Ring'] = 'case'})
         gs.game.bags[8].disabled = true
         gs.game.bags[10].disabled = true
-        assert.same({'GearSwap: pull stopped: wardrobe and wardrobe2 are all out of reach.'}, run(gs, 'gs pull whm'))
+        gs.game.bags[11].disabled = true
+        assert.same({'GearSwap: pull stopped: wardrobe, wardrobe2 and wardrobe3 are all out of reach.'}, run(gs, 'gs pull whm'))
     end)
 
     it('says unused goes with stash, not pull', function()
