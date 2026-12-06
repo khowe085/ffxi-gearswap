@@ -96,8 +96,6 @@ end
 parse.i[0x00B] = function(data)
     -- Blank temporary items when zoning.
     items.temporary = make_inventory_table()
-    if bag_tables then bag_tables.temporary = make_bag_table() end
-    if player then player.temporary = bag_tables and bag_tables.temporary or make_bag_table() end
 end
 
 parse.i[0x00E] = function (data)
@@ -122,7 +120,7 @@ parse.i[0x01B] = function (data)
     local tab = {}
     for slot_id,slot_name in pairs(default_slot_map) do
         local tf = (((enc%(2^(slot_id+1))) / 2^slot_id) >= 1)
-        if encumbrance_table[slot_id] and not tf and not_sent_out_equip[slot_name] and not disable_table[slot_id] then
+        if encumbrance_table[slot_id] and not tf and not_sent_out_equip[slot_name] and not disable_table[i] then
             tab[slot_name] = not_sent_out_equip[slot_name]
             not_sent_out_equip[slot_name] = nil
         end
@@ -143,8 +141,6 @@ parse.i[0x01E] = function (data)
     local count = data:unpack('I',5)
     local status = data:byte(0x0B)
     if not items[bag][slot] then items[bag][slot] = make_empty_item_table(slot) end
-    local old_id = items[bag][slot].id or 0
-    local old_count = items[bag][slot].count or 0
     items[bag][slot].count = count
     items[bag][slot].status = status
     if count == 0 then
@@ -152,33 +148,26 @@ parse.i[0x01E] = function (data)
         items[bag][slot].bazaar = 0
         items[bag][slot].status = 0
     end
-    update_item_slot(bag, old_id, old_count, items[bag][slot])
 end
 
 parse.i[0x01F] = function (data)
     local bag = to_windower_compact(res.bags[data:byte(0x0B)].english)
     local slot = data:byte(0x0C)
     if not items[bag][slot] then items[bag][slot] = make_empty_item_table(slot) end
-    local old_id = items[bag][slot].id or 0
-    local old_count = items[bag][slot].count or 0
     items[bag][slot].id = data:unpack('H',9)
     items[bag][slot].count = data:unpack('I',5)
     items[bag][slot].status = data:byte(0x0D)
-    update_item_slot(bag, old_id, old_count, items[bag][slot])
 end
 
 parse.i[0x020] = function (data)
         local bag = to_windower_compact(res.bags[data:byte(0x0F)].english)
         local slot = data:byte(0x10)
         if not items[bag][slot] then items[bag][slot] = make_empty_item_table(slot) end
-        local old_id = items[bag][slot].id or 0
-        local old_count = items[bag][slot].count or 0
         items[bag][slot].id = data:unpack('H',0x0D)
         items[bag][slot].count = data:unpack('I',5)
         items[bag][slot].bazaar = data:unpack('I',9)
         items[bag][slot].status = data:byte(0x11)
         items[bag][slot].extdata = data:sub(0x12,0x29)
-        update_item_slot(bag, old_id, old_count, items[bag][slot])
         -- Did not mess with linkshell stuff
 end
 
@@ -277,12 +266,14 @@ parse.o[0x050] = function (data,injected) --equip
     -- injected chunks in the chunk events but will hit the server before them.
     -- Thus, I use insert here instead of append
     injected_equipment_registry[data:byte(6)]:insert(1,data:sub(5,7))
+    injected_equipment_time[data:byte(6)] = os.clock()
 end
 
 parse.o[0x051] = function (data,injected) --equipset
     if injected then return end
     for i=9,9+4*(data:byte(5)-1),4 do
         injected_equipment_registry[data:byte(i+1)]:insert(1,data:sub(i,i+2))
+        injected_equipment_time[data:byte(i+1)] = os.clock()
     end
 end
 
@@ -294,6 +285,7 @@ parse.i[0x050] = function (data)
         if chunk == data:sub(5,7) then
             -- Matched
             injected_equipment_registry[slot] = injected_equipment_registry[slot]:slice(ind+1) -- Eliminate current and all preceding packets if we get a match
+            matched = true
             return
         end
         --[[for i=9,9+4*(chunk:byte(5)-1),4 do -- The server replies to equipset packets with both single equip packets and equipset packets.
@@ -311,13 +303,20 @@ function update_equipment()
     for i,v in pairs(items.equipment) do
         tab[i] = {bag_id = v.bag_id,slot=v.slot}
     end
+    local now = os.clock()
     for i,v in pairs(injected_equipment_registry) do
         local last = v:last()
-        if last then
+        if last and now - (injected_equipment_time[i] or now) > equip_confirm_window then
+            -- No request for this slot was confirmed in time, so they were refused or lost. The game never
+            -- confirms an equip it won't carry out, such as a weapon in sub without Dual Wield, and trusting
+            -- the request would keep that item from ever being sent again. What the server last reported
+            -- stands, and the next build sends the item again.
+            injected_equipment_registry[i] = L{}
+        elseif last then
             tab[default_slot_map[i]] = {
                 bag_id = last:byte(3),
                 slot = last:byte(1) == 0 and empty or last:byte(1),
-            }
+                }
         end
     end
     return tab
@@ -492,7 +491,7 @@ parse.i[0x063] = function (data)
                 newbuffs[n].matched_exactly = nil
                 for i,old in pairs(_ExtraData.player.buff_details) do
                     -- Find unchanged buffs
-                    if old.id == new.id and math.abs(old.time-new.time) < (old.duration < 6 and 4 or 1) and not old.matched_exactly then
+                    if old.id == new.id and math.abs(old.time-new.time) < 1 and not old.matched_exactly then
                         newbuffs[n].matched_exactly = true
                         _ExtraData.player.buff_details[i].matched_exactly = true
                         break
@@ -625,6 +624,12 @@ parse.i[0x076] = function (data)
                     end
                 end
                 local new_buffs = convert_buff_list(_ExtraPartyData.buffs[index])
+                if index == 1464 then
+                    local newbuff_count = 0
+                    for _,v in pairs(new_buffs) do
+                        newbuff_count = newbuff_count + 1
+                    end
+                end
                 if cur_player and cur_player.buffactive and not gearswap_disabled and
                         user_env and type(user_env['party_buff_change']) == 'function' then
                     -- Make sure the character existed before (with a buffactive list) - Avoids zoning.

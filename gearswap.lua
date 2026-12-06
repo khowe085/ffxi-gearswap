@@ -50,7 +50,6 @@ error = _raw.error
 require 'lists'
 require 'queues'
 require 'sets'
-require 'sqlite3'
 
 
 windower.text.create = function (str)
@@ -115,7 +114,7 @@ require 'actions'
 packets = require 'packets'
 
 -- Resources Checks
-if res.items and res.bags and res.slots and res.statuses and res.jobs and res.elements and res.skills and res.buffs and res.spells and res.job_abilities and res.weapon_skills and res.monster_skills and res.action_messages and res.monstrosity and res.weather and res.moon_phases and res.races and res.monster_abilities then
+if res.items and res.bags and res.slots and res.statuses and res.jobs and res.elements and res.skills and res.buffs and res.spells and res.job_abilities and res.weapon_skills and res.monster_skills and res.action_messages and res.skills and res.monstrosity and res.weather and res.moon_phases and res.races and res.monster_abilities then
 else
     error('Missing resources!')
 end
@@ -128,6 +127,9 @@ require 'user_functions'
 require 'refresh'
 require 'export'
 require 'validate'
+require 'wardrobe'
+require 'test'
+require 'audit'
 require 'flow'
 require 'triggers'
 
@@ -152,13 +154,16 @@ end)
 
 windower.register_event('addon command',function (...)
     windower.debug('addon command')
-    logit('\n\n'..tostring(os.clock())..table.concat({...},' '))
+    logit('\n\n'..tostring(os.clock)..table.concat({...},' '))
     local splitup = {...}
     if not splitup[1] then return end -- handles //gs
 
     for i,v in pairs(splitup) do splitup[i] = windower.from_shift_jis(windower.convert_auto_trans(v)) end
 
     local cmd = table.remove(splitup,1):lower()
+
+    -- Short words. t is gs test, GearSwap's own, so it works whatever the user file is built on.
+    cmd = ({e = 'equip', x = 'export', t = 'test', n = 'naked'})[cmd] or cmd
 
     if cmd == 'c' then
         if gearswap_disabled then return end
@@ -187,6 +192,15 @@ windower.register_event('addon command',function (...)
         else
             msg.addon_msg(123,'There is nothing to validate because there is no file loaded.')
         end
+    elseif cmd == 'stash' or cmd == 'pull' then
+        move_job_gear(cmd, splitup)
+    elseif cmd == 'test' then
+        audit_cancel()
+        test_command(splitup)
+    elseif cmd == 'audit' then
+        audit_command(splitup)
+    elseif cmd == 'naked' then
+        naked_toggle()
     elseif cmd == 'l' or cmd == 'load' then
         if splitup[1] then
             local f_name = table.concat(splitup,' ')
@@ -222,6 +236,7 @@ windower.register_event('addon command',function (...)
         print('GearSwap: Valid commands are:')
         print(' c <string>      : passes the string to the user\'s self_command function.')
         print(' equip <string>  : attempts to equip the set indicated by the string.')
+        print(' e / x / t       : short for equip / export / test.')
         print(' debugmode       : toggles debugmode on or off.')
         print(' demomode        : toggles demomode on or off.')
         print(' showswaps       : toggles whether gearswap displays equipment changes in the chat log.')
@@ -230,6 +245,14 @@ windower.register_event('addon command',function (...)
         print(' export <opts>   : Exports your item collections based on the passed options.')
         print(' disable <slot>  : Disables equip commands targeting a specified slot.')
         print(' validate <opts> : Checks your current inventory against your item collections (or vice versa).')
+        print(' test set <set>  : equips the set over a naked character, with the user file\'s locks over it, and holds it until test done.')
+        print(' test engaged    : equips over a naked character what the user file would on engaging, and holds it.')
+        print(' test [precast|midcast] <action> : equips what the user file would for an action, without using it, and holds it.')
+        print(' test done       : ends the hold: the user file is on again and dresses for your status.')
+        print(' naked / n       : equips the naked set and disables the user file until the next naked.')
+        print(' audit <test args> : runs gs test, then /checkparam <me>, and appends the stats to data/audit/<name>.jsonl.')
+        print(' stash <jobs> [unused] : moves the gear in those jobs\' files out of wardrobe, wardrobe2 and wardrobe3 (unused: everything else).')
+        print(' pull <jobs>     : moves the gear in those jobs\' files into wardrobe, wardrobe2 and wardrobe3 from the other bags in reach.')
         print('  Please see the gearswap/README.md file for more details.')
     elseif _settings.debug_mode and strip(cmd) == 'eval' then
         assert(loadstring(table.concat(splitup,' ')))()
@@ -247,7 +270,48 @@ windower.register_event('addon command',function (...)
     end
 end)
 
+-- naked_holding marks the user file as switched off by gs naked rather than by the player or a gs test.
+-- naked_was_disabled is whether the player had it off already, which the next gs naked puts back.
+local naked_holding, naked_was_disabled = false, false
+
+-- Called by a bare gs enable or gs disable and by a user file load, which leave the file as they set it.
+function naked_hold_end()
+    naked_holding = false
+end
+
+function naked_toggle()
+    if naked_holding then
+        naked_holding = false
+        gearswap_disabled = naked_was_disabled
+        msg.addon_msg(123,'Naked off, user file '..(naked_was_disabled and 'still disabled.' or 'enabled.'))
+        return
+    end
+    if not user_env or not sets then
+        msg.addon_msg(123,'There is nothing to equip because there is no file loaded.')
+        return
+    end
+    local set = get_set_from_keys(parse_set_to_keys({'naked'}))
+    if not set then
+        msg.addon_msg(123,'Naked command cannot be completed. That set does not exist.')
+        return
+    end
+    -- Takes over from a gs test hold, which gs test done would otherwise end.
+    audit_cancel()
+    naked_was_disabled = not test_hold_end() and gearswap_disabled
+    refresh_globals()
+    equip_sets('equip_command',nil,set)
+    naked_holding = true
+    gearswap_disabled = true
+    msg.addon_msg(123,'Naked on, user file disabled until the next gs naked.')
+end
+
 function disenable(tab,funct,functname,pol)
+    -- A bare enable or disable leaves the user file as the player set it, even mid gs test or gs naked.
+    if not tab[1] then
+        audit_cancel()
+        test_hold_end()
+        naked_hold_end()
+    end
     local slot_name = ''
     local ltab = L{}
     for i,v in pairs(tab) do

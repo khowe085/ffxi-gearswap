@@ -34,10 +34,6 @@ action_type_map = {['/ja']='Ability',['/jobability']='Ability',['/so']='Magic',[
     ['/ra']='Ranged Attack',['/range']='Ranged Attack',['/throw']='Ranged Attack',['/shoot']='Ranged Attack',['/ms']='Ability',['/monsterskill']='Ability',
     ['/ws']='Ability',['/weaponskill']='Ability',['/item']='Item',['/pet']='Ability',['/bstpet']='Ability',['Monster']='Monster Move'}
 
-res_prefix_map = {['/ma']='spells',['/ms']='monster_skills',['/ja']='job_abilities',['/ws']='weapon_skills',['/item']='items',['/ra']='ranged_attacks'}
-
-res.ranged_attacks = {[0] = {id="0",index="0",prefix="/range",range=25,english="Ranged",german="Fernwaffe",french="Attaque à dist.",japanese="飛び道具",type="Misc",element="None",targets=S{"Enemy"}}}
-
 equippable_item_bags = {res.bags:equippable(true):extract()}
 
 usable_item_bags = {res.bags:with('command','temporary'), table.extract(equippable_item_bags)}
@@ -97,10 +93,6 @@ for i,v in pairs(res.items) do
     end
 end
 
-for i,v in pairs(res.ranged_attacks) do
-    make_entry(v,i)
-end
-
     -- Should transition these slot maps to be based off res.slots, but it's very unlikely to change.
 default_slot_map = T{'sub','range','ammo','head','body','hands','legs','feet','neck','waist',
     'left_ear', 'right_ear', 'left_ring', 'right_ring','back'}
@@ -138,6 +130,8 @@ addendum_white = {[14]="Poisona",[15]="Paralyna",[16]="Blindna",[17]="Silena",[1
 addendum_black = {[253]="Sleep",[259]="Sleep II",[260]="Dispel",[162]="Stone IV",[163]="Stone V",[167]="Thunder IV",
     [168]="Thunder V",[157]="Aero IV",[158]="Aero V",[152]="Blizzard IV",[153]="Blizzard V",[147]="Fire IV",[148]="Fire V",
     [172]="Water IV",[173]="Water V",[255]="Break"}
+
+resources_ranged_attack = {id="0",index="0",prefix="/range",range=25,english="Ranged",german="Fernwaffe",french="Attaque à dist.",japanese="飛び道具",type="Misc",element="None",targets=S{"Enemy"}}
 
 
 -- _globals --
@@ -194,7 +188,6 @@ equip_list_history = {}
 world = make_user_table()
 buffactive = make_user_table()
 alliance = make_user_table()
-bag_tables = {}
 st_targs = {['<st>']=true,['<stpc>']=true,['<stal>']=true,['<stnpc>']=true,['<stpt>']=true}
 st_flag = false
 current_file = nil
@@ -212,6 +205,10 @@ injected_equipment_registry = {}
 for i=0,15 do
     injected_equipment_registry[i] = L{}
 end
+-- When each slot's latest equip request was recorded (os.clock). update_equipment stops trusting a slot's
+-- requests once the latest has gone unconfirmed for equip_confirm_window seconds.
+injected_equipment_time = {}
+equip_confirm_window = 3
 
 
 _global = make_user_table()
@@ -352,7 +349,7 @@ region_to_zone_map = {
     [14] = S{126,127,157,158,179,184},
     [15] = S{121,122,153,154,202,251},
     [16] = S{114,125,168,208,209,247},
-    [17] = S{113,128,174,201,212},
+    [17] = S{113,128.174,201,212},
     [18] = S{123,176,250,252},
     [19] = S{124,159,160,163,205,207,211},
     [20] = S{130,177,178,180,181},
