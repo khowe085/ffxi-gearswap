@@ -74,7 +74,7 @@ function init_gear_sets()
 		back=gear.fc_jse_back,waist="Casso Sash",legs="Heath. Flanchard +3",feet="Ig. Sollerets +3"}
 
 	sets.midcast['Enfeebling Magic'] = {ammo="Pemphredo Tathlum",
-		head="Heath. Burgeon. +2",neck="Sanctity Necklace",ear1="Alabaster Earring",ear2="Heathen's Earring",
+		head="Heath. Bur. +3",neck="Sanctity Necklace",ear1="Alabaster Earring",ear2="Heathen's Earring",
 		body="Ignominy Cuirass +3",hands="Heath. Gauntlets +3",ring1="Stikini Ring",ring2="Stikini Ring",
 		back=gear.fc_jse_back,waist="Eschan Stone",legs="Heath. Flanchard +3",feet="Ig. Sollerets +3"}
 
@@ -113,14 +113,14 @@ function init_gear_sets()
 			body="Ignominy Cuirass +3",hands="Nyame Gauntlets",ring1="Epaminondas's Ring",ring2="Karieyh Ring",
 			back=gear.str_wsd_jse_back,waist="Sailfi Belt +1",legs="Nyame Flanchard",feet="Heath. Sollerets +3"}
 
-	sets.precast.WS.SomeAcc = set_combine(sets.precast.WS, {head="Heath. Burgeon. +2"})
+	sets.precast.WS.SomeAcc = set_combine(sets.precast.WS, {head="Heath. Bur. +3"})
 	sets.precast.WS.Acc = set_combine(sets.precast.WS.SomeAcc, {})
 	sets.precast.WS.FullAcc = set_combine(sets.precast.WS.Acc, {hands="Heath. Gauntlets +3",legs="Heath. Flanchard +3"})
 	sets.precast.WS.Fodder = set_combine(sets.precast.WS, {})
 
 	-- fTP-replicating multi-hit WS: fTP gorget/belt and multi-attack over WSD
 	sets.precast.WS.MultiHit = set_combine(sets.precast.WS, {
-		head="Heath. Burgeon. +2",neck="Fotia Gorget",ear2="Brutal Earring",
+		head="Heath. Bur. +3",neck="Fotia Gorget",ear2="Brutal Earring",
 		body="Nyame Mail",hands="Sulev. Gauntlets +2",waist="Fotia Belt",legs="Ig. Flanchard +3"})
 	sets.precast.WS.MultiHit.SomeAcc = set_combine(sets.precast.WS.MultiHit, {ear2="Heathen's Earring"})
 	sets.precast.WS.MultiHit.Acc = set_combine(sets.precast.WS.MultiHit.SomeAcc, {})
