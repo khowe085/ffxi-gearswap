@@ -223,13 +223,27 @@ function init_gear_sets()
 	sets.passive.Reraise = {head="Crepuscular Helm",body="Crepuscular Mail"}
 
 	-- Engaged sets
-	sets.engaged = {ammo="Coiste Bodhar",
-		head="Flam. Zucchetto +2",neck="Asperity Necklace",ear1="Brutal Earring",ear2="Alabaster Earring",
-		body="Crepuscular Mail",hands="Sulev. Gauntlets +2",ring1="Lehko's Ring",ring2="Murky Ring",
-		back=gear.stp_jse_back,waist="Sailfi Belt +1",legs="Ig. Flanchard +3",feet="Flam. Gambieras +2"}
+	sets.engaged = {
+		main="Foenaria",
+		sub="Dilet.'s Grip +1",
+		ammo="Coiste Bodhar",
+		head="Flam. Zucchetto +2",
+		body="Crepuscular Mail",
+		hands="Sulev. Gauntlets +2",
+		legs="Ig. Flanchard +3",
+		feet="Flam. Gambieras +2",
+		neck="Asperity Necklace",
+		waist="Sailfi Belt +1",
+		left_ear="Alabaster Earring",
+		right_ear="Schere Earring",
+		left_ring="Murky Ring",
+		right_ring="Lehko's Ring",
+		back=gear.stp_jse_back,
+	}
+	
 	sets.engaged.SomeAcc = set_combine(sets.engaged, {ear2="Heathen's Earring"})
 	sets.engaged.Acc = set_combine(sets.engaged.SomeAcc, {hands="Heath. Gauntlets +3",feet="Heath. Sollerets +3"})
-	sets.engaged.FullAcc = set_combine(sets.engaged.Acc, {body="Heath. Cuirass +3",legs="Heath. Flanchard +3"})
+	sets.engaged.FullAcc = set_combine(sets.engaged.SomeAcc, {body="Heath. Cuirass +3",legs="Heath. Flanchard +3"})
 	sets.engaged.Fodder = set_combine(sets.engaged, {})
 
 	-- DT 44 + Murky Ring
