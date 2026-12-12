@@ -81,7 +81,7 @@ function init_gear_sets()
 	-- Dread Spikes scales with max HP; Heath. Cuirass +3 potency +45%
 	sets.midcast['Dread Spikes'] = {
 		head="Crepuscular Helm",neck="Sanctity Necklace",ear1="Alabaster Earring",ear2="Etiolation Earring",
-		body="Heath. Cuirass +3",hands="Nyame Gauntlets",ring1="K'ayres Ring",ring2="Murky Ring",
+		body="Heath. Cuirass +3",hands="Nyame Gauntlets",ring1="Murky Ring",ring2="K'ayres Ring",
 		back="Trepidity Mantle",waist="Plat. Mog. Belt",legs="Nyame Flanchard",feet="Volte Spats"}
 
 	sets.midcast.Absorb = set_combine(sets.midcast['Dark Magic'], {})
@@ -195,7 +195,7 @@ function init_gear_sets()
 	-- DT 51 + Alabaster Earring + Murky Ring
 	sets.defense.PDT = {
 		head="Nyame Helm",ear1="Alabaster Earring",
-		body="Heath. Cuirass +3",hands="Heath. Gauntlets +3",ring2="Murky Ring",
+		body="Heath. Cuirass +3",hands="Heath. Gauntlets +3",ring1="Murky Ring",
 		back=gear.stp_jse_back,waist="Flume Belt",legs="Heath. Flanchard +3",feet="Nyame Sollerets"}
 
 	sets.defense.PDTReraise = set_combine(sets.defense.PDT, {head="Crepuscular Helm",body="Crepuscular Mail"})
@@ -210,7 +210,7 @@ function init_gear_sets()
 
 	sets.idle = {ammo="Coiste Bodhar", neck="Sibyl Scarf",
 		head="Crepuscular Helm",ear1="Alabaster Earring",ear2="Etiolation Earring",
-		body="Crepuscular Mail",hands="Sulev. Gauntlets +2",ring1="Karieyh Ring",ring2="Murky Ring",
+		body="Crepuscular Mail",hands="Sulev. Gauntlets +2",ring1="Murky Ring",ring2="Karieyh Ring",
 		back=gear.stp_jse_back,waist="Sailfi Belt +1",feet="Nyame Sollerets"}
 
 	sets.idle.PDT = set_combine(sets.idle, sets.defense.PDT)
@@ -247,7 +247,7 @@ function init_gear_sets()
 	sets.engaged.Fodder = set_combine(sets.engaged, {})
 
 	-- DT 44 + Murky Ring
-	local engaged_dt = {head="Nyame Helm",body="Heath. Cuirass +3",hands="Heath. Gauntlets +3",ring2="Murky Ring",legs="Heath. Flanchard +3"}
+	local engaged_dt = {head="Nyame Helm",body="Heath. Cuirass +3",hands="Heath. Gauntlets +3",ring1="Murky Ring",legs="Heath. Flanchard +3"}
 	sets.engaged.DT = set_combine(sets.engaged, engaged_dt)
 	sets.engaged.SomeAcc.DT = set_combine(sets.engaged.SomeAcc, engaged_dt)
 	sets.engaged.Acc.DT = set_combine(sets.engaged.Acc, engaged_dt)
