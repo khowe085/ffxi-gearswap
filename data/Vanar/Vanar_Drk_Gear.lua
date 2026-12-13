@@ -7,7 +7,7 @@ function character_user_job_setup()
 	state.MagicalDefenseMode:options('MDT', 'MDTReraise')
 	state.ResistDefenseMode:options('MEVA')
 	state.IdleMode:options('Normal', 'PDT','Refresh','Reraise')
-	state.Weapons:options('Foenaria','Montante','Empy','Naegling')
+	state.Weapons:options('Foenaria','Montante','Empy','Naegling','Loxotic')
 	state.ExtraMeleeMode = M{['description']='Extra Melee Mode','None'}
 	state.Passive = M{['description'] = 'Passive Mode','None','MP','Twilight'}
 
@@ -30,7 +30,7 @@ function init_gear_sets()
 	--------------------------------------
 	-- Precast Sets
 	-- Precast sets to enhance JAs
-	sets.precast.JA['Diabolic Eye'] = {hands="Fall. Fin. Gaunt. +3"}
+	sets.precast.JA['Diabolic Eye'] = {hands="Fall. Fin. Gaunt. +4"}
 	sets.precast.JA['Arcane Circle'] = {feet="Ig. Sollerets +3"}
 	sets.precast.JA['Souleater'] = {}
 	sets.precast.JA['Weapon Bash'] = {hands="Ig. Gauntlets +3"}
@@ -70,7 +70,7 @@ function init_gear_sets()
 	-- Dark magic skill +86
 	sets.midcast['Dark Magic'] = {ammo="Pemphredo Tathlum",
 		head="Ig. Burgeonet +3",neck="Aesir Torque",ear1="Alabaster Earring",ear2="Heathen's Earring",
-		body="Heath. Cuirass +3",hands="Fall. Fin. Gaunt. +3",ring1="Stikini Ring",ring2="Stikini Ring",
+		body="Heath. Cuirass +3",hands="Fall. Fin. Gaunt. +4",ring1="Stikini Ring",ring2="Stikini Ring",
 		back=gear.fc_jse_back,waist="Casso Sash",legs="Heath. Flanchard +3",feet="Ig. Sollerets +3"}
 
 	sets.midcast['Enfeebling Magic'] = {ammo="Pemphredo Tathlum",
@@ -109,7 +109,7 @@ function init_gear_sets()
 	-- Default set for any weaponskill that isn't any more specifically defined
 	-- WSD-heavy for single-hit and non-replicating WS, where WSD only lands on the first hit
 	sets.precast.WS = {ammo="Coiste Bodhar",
-			head="Nyame Helm",neck="Rep. Plat. Medal",ear1="Moonshade Earring",ear2="Heathen's Earring",
+			head="Heath. Bur. +3",neck="Rep. Plat. Medal",ear1="Alabaster Earring",ear2="Moonshade Earring",
 			body="Ignominy Cuirass +3",hands="Nyame Gauntlets",ring1="Epaminondas's Ring",ring2="Karieyh Ring",
 			back=gear.str_wsd_jse_back,waist="Sailfi Belt +1",legs="Nyame Flanchard",feet="Heath. Sollerets +3"}
 
@@ -121,7 +121,7 @@ function init_gear_sets()
 	-- fTP-replicating multi-hit WS: fTP gorget/belt and multi-attack over WSD
 	sets.precast.WS.MultiHit = set_combine(sets.precast.WS, {
 		head="Heath. Bur. +3",neck="Fotia Gorget",ear2="Brutal Earring",
-		body="Nyame Mail",hands="Sulev. Gauntlets +2",waist="Fotia Belt",legs="Ig. Flanchard +3"})
+		body="Nyame Mail",hands="Sulev. Gauntlets +2",waist="Fotia Belt",legs="Ig. Flanchard +4"})
 	sets.precast.WS.MultiHit.SomeAcc = set_combine(sets.precast.WS.MultiHit, {ear2="Heathen's Earring"})
 	sets.precast.WS.MultiHit.Acc = set_combine(sets.precast.WS.MultiHit.SomeAcc, {})
 	sets.precast.WS.MultiHit.FullAcc = set_combine(sets.precast.WS.MultiHit.Acc, {hands="Heath. Gauntlets +3",legs="Heath. Flanchard +3"})
@@ -230,12 +230,12 @@ function init_gear_sets()
 		head="Flam. Zucchetto +2",
 		body="Crepuscular Mail",
 		hands="Sulev. Gauntlets +2",
-		legs="Ig. Flanchard +3",
+		legs="Ig. Flanchard +4",
 		feet="Flam. Gambieras +2",
 		neck="Asperity Necklace",
 		waist="Sailfi Belt +1",
 		left_ear="Alabaster Earring",
-		right_ear="Schere Earring",
+		right_ear="Brutal Earring",
 		left_ring="Murky Ring",
 		right_ring="Lehko's Ring",
 		back=gear.stp_jse_back,
@@ -243,7 +243,7 @@ function init_gear_sets()
 	
 	sets.engaged.SomeAcc = set_combine(sets.engaged, {ear2="Heathen's Earring"})
 	sets.engaged.Acc = set_combine(sets.engaged.SomeAcc, {hands="Heath. Gauntlets +3",feet="Heath. Sollerets +3"})
-	sets.engaged.FullAcc = set_combine(sets.engaged.SomeAcc, {body="Heath. Cuirass +3",legs="Heath. Flanchard +3"})
+	sets.engaged.FullAcc = set_combine(sets.engaged.Acc, {body="Heath. Cuirass +3",legs="Heath. Flanchard +3"})
 	sets.engaged.Fodder = set_combine(sets.engaged, {})
 
 	-- DT 44 + Murky Ring
@@ -267,6 +267,7 @@ function init_gear_sets()
 	sets.weapons.Empy = {main="Caladbolg",sub="Dilet.'s Grip +1"}
 	sets.weapons.Montante = {main="Montante +1",sub="Dilet.'s Grip +1"}
 	sets.weapons.Naegling = {main="Naegling"}
+	sets.weapons.Loxotic = {main="Loxotic Mace +1"}
 
 	end
 
