@@ -226,12 +226,12 @@ end
 --		HealerMPP = 10,
 --		Buffs = 'Tizona',              --The AutoBuffMode option to set.
 --		WS = 'Expiacion 1000',         --The AutoWS choice to set, set again after a change to a weapon set that has it.
---		Pull = 'Glutinous Dart',       --A spell or job ability used on the monster, or 'Ranged'.
+--		Pull = 'Glutinous Dart',       --A spell or job ability used on the monster, or 'Ranged', or a list of them.
 --		PullRange = 20,                --Yalms.
 --		Debuffs = {'Dia', 'Slow'},     --Spells and job abilities used on the monster you're fighting.
---		Heal = 'Plenilune Embrace',    --A spell or job ability used on yourself. At or under HealHPP % HP for more
---		HealHPP = 50,                  --than HealSeconds, it goes ahead of buffs and weaponskills whenever it's
---		HealSeconds = 5,               --ready, and at or under HealHPP no pull goes out.
+--		Heal = 'Plenilune Embrace',    --A spell or job ability, or a list of them, used at or under HealHPP % HP for
+--		HealHPP = 50,                  --more than HealSeconds.
+--		HealSeconds = 5,
 --	}
 --Trusts, Healer, Buffs, WS, Debuffs and Heal can be left out, and one the lists no longer offer is passed over: a trust
 --or buff list gone, a WS the weapon set lacks, a Healer off the trust list, a Heal or debuff not set. Turning it off puts
@@ -243,17 +243,42 @@ end
 --so one on recast or short of MP holds up none of the rest. One resisted counts as used. One interrupted or refused goes
 --again at least 3 seconds later, behind any not tried yet. Pull counts as used on the monster it pulled. Buffs go first,
 --and Auto WS waits for a debuff that's ready.
+--A Pull list uses the first one that's ready. A Heal list uses the first one the character can cast and waits on its
+--recast or MP, as Heal = {'Drain III', 'Drain II'} does for a dark knight who has unlocked Drain III. Heal goes on
+--yourself, or at the monster you're fighting when it can't go on yourself, as Drain can't, ahead of buffs, debuffs and
+--weaponskills whenever it's ready. At or under HealHPP no pull goes out while a Heal that goes on yourself can be cast:
+--trusts don't heal you between fights.
 local autoxp = {}
 
 local function autoxp_action(name)
-	if name == 'Ranged' then return {command = '/ra'} end
+	if name == 'Ranged' then return {command = '/ra', name = name} end
 	local spell_id = get_spell_id_by_name(name)
-	if spell_id then return {command = '/ma "'..name..'"', spell = name, id = spell_id} end
+	if spell_id then return {command = '/ma "'..name..'"', name = name, spell = name, id = spell_id} end
 	local ability_id = get_ability_id_by_name(name)
 	if ability_id then
 		local ability = res.job_abilities[ability_id]
-		return {command = '/ja "'..name..'"', ability = name, recast = ability.recast_id, tp = ability.tp_cost or 0}
+		return {command = '/ja "'..name..'"', name = name, ability = name, id = ability_id,
+			recast = ability.recast_id, tp = ability.tp_cost or 0}
 	end
+end
+
+--Pull and Heal take one name or a list of them.
+local function autoxp_names(value)
+	return type(value) == 'table' and value or {value}
+end
+
+local function autoxp_actions(value)
+	local actions = {}
+	for _, name in ipairs(autoxp_names(value)) do
+		actions[#actions + 1] = autoxp_action(name)
+	end
+	return actions
+end
+
+--One that can't go on yourself, as Drain can't, goes at the monster.
+local function autoxp_on_me(action)
+	local entry = action.spell and res.spells[action.id] or action.ability and res.job_abilities[action.id]
+	return entry ~= nil and entry.targets:contains('Self')
 end
 
 --What each kind of ranged weapon fires, by the range_type and ammo_type of Windower's item resources.
@@ -311,12 +336,20 @@ end
 
 local function autoxp_problem(s)
 	if type(s) ~= 'table' then return 'the gear file has no AutoXP_Settings table.' end
-	local pull = type(s.Pull) == 'string' and autoxp_action(s.Pull)
-	if not pull then return 'Pull must name a spell, a job ability or Ranged.' end
-	if not autoxp_usable(pull) then return "you can't use "..s.Pull..' now.' end
+	local pulls = autoxp_names(s.Pull)
+	if #pulls == 0 then return 'Pull must name a spell, a job ability or Ranged.' end
+	local usable = false
+	for _, name in ipairs(pulls) do
+		local pull = type(name) == 'string' and autoxp_action(name)
+		if not pull then return 'Pull must name a spell, a job ability or Ranged.' end
+		usable = usable or autoxp_usable(pull)
+	end
+	if not usable then return "you can't use "..table.concat(pulls, ' or ')..' now.' end
 	if type(s.PullRange) ~= 'number' then return 'PullRange must be a number of yalms.' end
 	if s.Heal ~= nil then
-		if not autoxp_magic_or_ability(s.Heal) then return 'Heal must name a spell or a job ability.' end
+		for _, name in ipairs(autoxp_names(s.Heal)) do
+			if not autoxp_magic_or_ability(name) then return 'Heal must name a spell or a job ability.' end
+		end
 		if type(s.HealHPP) ~= 'number' or type(s.HealSeconds) ~= 'number' then return 'Heal needs HealHPP and HealSeconds.' end
 	end
 	if s.Healer ~= nil and type(s.HealerMPP) ~= 'number' then return 'Healer needs HealerMPP.' end
@@ -353,16 +386,13 @@ local function autoxp_start()
 	end
 	autoxp = {
 		saved = saved,
-		pull = autoxp_action(s.Pull),
-		heal = s.Heal and autoxp_action(s.Heal),
-		debuffs = {},
+		pulls = autoxp_actions(s.Pull),
+		heals = autoxp_actions(s.Heal),
+		debuffs = autoxp_actions(s.Debuffs),
 		debuff_at = {},
 		healer_id = type(s.Healer) == 'string' and get_spell_id_by_name(s.Healer) or nil,
 		retry_at = 0, pull_until = 0, dismiss_at = 0, check_at = 0, heal_at = 0, trust_calls = {},
 	}
-	for _, name in ipairs(s.Debuffs or {}) do
-		autoxp.debuffs[#autoxp.debuffs + 1] = autoxp_action(name)
-	end
 	autoxp.healer_name = autoxp.healer_id and res.spells[autoxp.healer_id].party_name
 	autoxp_offer('AutoTrustMode', s.Trusts)
 	autoxp_offer('AutoBuffMode', s.Buffs)
@@ -380,7 +410,7 @@ end
 
 --Only autoxp_start, which toggling the mode runs, fills autoxp, so state.AutoXP set any other way does nothing.
 local function autoxp_running()
-	return state.AutoXP.value and autoxp.pull ~= nil
+	return state.AutoXP.value and autoxp.pulls ~= nil
 end
 
 --While Auto XP runs it calls the trusts itself (user_tick below): Sel's own call goes again on every tick for a trust
@@ -405,10 +435,22 @@ local function autoxp_note(text)
 	add_to_chat(122, 'Auto XP: '..text)
 end
 
---heal_at spaces out the sends: a Heal that Sel's precast refuses starts no recast and no cast delay.
-local function autoxp_heal_first()
-	return autoxp_running() and autoxp.heal and autoxp.low_since and os.clock() >= autoxp.heal_at
-		and os.clock() - autoxp.low_since > AutoXP_Settings.HealSeconds and not autoxp_wait_reason(autoxp.heal)
+--The first of Heal the character can cast. One on recast or short of MP is waited for, not passed over.
+local function autoxp_heal()
+	for _, heal in ipairs(autoxp.heals) do
+		if autoxp_usable(heal) then return heal end
+	end
+end
+
+--The first on the Pull list that can go now; when none can, why the first that waits on more than its recast does.
+local function autoxp_ready_pull()
+	local why
+	for _, pull in ipairs(autoxp.pulls) do
+		local reason = autoxp_wait_reason(pull)
+		if not reason then return pull end
+		if reason ~= 'recast' and not why then why = pull.name..': '..reason..'.' end
+	end
+	return nil, why
 end
 
 --The first trust of the AutoTrustMode list that's missing and can be called: known, its recast ready and room in
@@ -484,8 +526,8 @@ local function autoxp_engage(mob)
 	engaging = os.clock() + 2
 	--A monster can come back under the same id, so each engage starts its debuffs over.
 	autoxp.debuff_id, autoxp.debuff_at = mob.id, {}
-	if mob.id == autoxp.pull_id then autoxp.debuff_at[AutoXP_Settings.Pull] = math.huge end
-	autoxp.pull_id, autoxp.pull_until, autoxp.targeted_at = nil, 0, nil
+	if mob.id == autoxp.pull_id then autoxp.debuff_at[autoxp.pull_name] = math.huge end
+	autoxp.pull_id, autoxp.pull_name, autoxp.pull_until, autoxp.targeted_at = nil, nil, 0, nil
 	packets.inject(packets.new('outgoing', 0x1a, {
 		['Target'] = mob.id,
 		['Target Index'] = mob.index,
@@ -493,17 +535,32 @@ local function autoxp_engage(mob)
 	}))
 end
 
+--The monster being fought: <t>, while engaged.
+local function autoxp_fought_monster()
+	if player.status ~= 'Engaged' then return end
+	local mob = windower.ffxi.get_mob_by_target('t')
+	if mob and mob.spawn_type == 16 and mob.hpp > 0 and autoxp_in_range(mob) then return mob end
+end
+
+--The Heal to use now, when one is due and can go. heal_at spaces out the sends: a Heal that Sel's precast refuses
+--starts no recast and no cast delay.
+local function autoxp_heal_first()
+	if not (autoxp_running() and autoxp.low_since and os.clock() >= autoxp.heal_at
+		and os.clock() - autoxp.low_since > AutoXP_Settings.HealSeconds) then return end
+	local heal = autoxp_heal()
+	if heal and not autoxp_wait_reason(heal) and (autoxp_on_me(heal) or autoxp_fought_monster()) then return heal end
+end
+
 --The debuff to use next: of those that can go now, the first on the list not tried yet, then the one refused longest ago.
 --Sel's tick can stand still past a refused spell's 3 seconds, so going by the list alone would only ever try that spell.
 --debuff_at holds when each can go again on the monster being fought: never, once used.
 local function autoxp_next_debuff()
-	if not autoxp_running() or player.status ~= 'Engaged' then return end
-	local mob = windower.ffxi.get_mob_by_target('t')
-	if not (mob and mob.spawn_type == 16 and mob.hpp > 0 and autoxp_in_range(mob)) then return end
+	local mob = autoxp_running() and autoxp_fought_monster()
+	if not mob then return end
 	if mob.id ~= autoxp.debuff_id then autoxp.debuff_id, autoxp.debuff_at = mob.id, {} end
 	local now, next_debuff, next_at = os.clock(), nil, math.huge
 	for _, debuff in ipairs(autoxp.debuffs) do
-		local at = autoxp.debuff_at[debuff.spell or debuff.ability] or 0
+		local at = autoxp.debuff_at[debuff.name] or 0
 		if at <= now and at < next_at and not autoxp_wait_reason(debuff) then next_debuff, next_at = debuff, at end
 	end
 	return next_debuff
@@ -512,7 +569,7 @@ end
 local function autoxp_use_debuff()
 	local debuff = autoxp_next_debuff()
 	if not debuff then return false end
-	autoxp.debuff_at[debuff.spell or debuff.ability] = math.huge
+	autoxp.debuff_at[debuff.name] = math.huge
 	windower.chat.input(debuff.command..' <t>')
 	add_tick_delay()
 	return true
@@ -531,8 +588,9 @@ end
 function user_tick()
 	if not autoxp_running() or in_town then return false end
 
-	if autoxp_heal_first() then
-		windower.chat.input(autoxp.heal.command..' <me>')
+	local heal = autoxp_heal_first()
+	if heal then
+		windower.chat.input(heal.command..(autoxp_on_me(heal) and ' <me>' or ' <t>'))
 		autoxp.heal_at = os.clock() + 3
 		add_tick_delay()
 		return true
@@ -568,23 +626,28 @@ function extra_user_tick()
 	local now = os.clock()
 	if now < engaging then return false end
 	if autoxp.low_since then
-		autoxp_note('waiting for HP.')
-		return false
+		--Trusts don't heal you between fights, so only a Heal that goes on you holds the pulls.
+		local heal = autoxp_heal()
+		if heal and autoxp_on_me(heal) then
+			autoxp_note('waiting for HP.')
+			return false
+		end
 	end
 
 	--F8's target is read on a later tick. The job's tick may have cast in between, so Pull is checked again,
 	--and a press from before a fight or a long wait is made again.
 	local targeted_at = autoxp.targeted_at
 	autoxp.targeted_at = nil
-	if targeted_at and now - targeted_at < 5 and not autoxp_wait_reason(autoxp.pull) then
+	local pull, why = autoxp_ready_pull()
+	if targeted_at and now - targeted_at < 5 and pull then
 		local mob = windower.ffxi.get_mob_by_target('t')
 		if not autoxp_pullable(mob) then
 			autoxp_note('F8 picked no unclaimed monster within '..AutoXP_Settings.PullRange..' yalms.')
 			autoxp.retry_at = now + 3
 			return false
 		end
-		windower.chat.input(autoxp.pull.command..' <t>')
-		autoxp.pull_id, autoxp.pull_until, autoxp.last_note = mob.id, now + 10, nil
+		windower.chat.input(pull.command..' <t>')
+		autoxp.pull_id, autoxp.pull_name, autoxp.pull_until, autoxp.last_note = mob.id, pull.name, now + 10, nil
 		add_tick_delay()
 		return true
 	end
@@ -608,9 +671,8 @@ function extra_user_tick()
 		autoxp_note('waiting for trusts.')
 		return false
 	end
-	local reason = autoxp_wait_reason(autoxp.pull)
-	if reason then
-		if reason ~= 'recast' then autoxp_note(AutoXP_Settings.Pull..': '..reason..'.') end
+	if not pull then
+		if why then autoxp_note(why) end
 		return false
 	end
 
@@ -630,7 +692,7 @@ windower.raw_register_event('prerender', function()
 	local status = res.statuses[me.status] and res.statuses[me.status].english
 	if status == 'Dead' or status == 'Engaged dead' then
 		autoxp_turn_off('you died.')
-	elseif not autoxp.heal or me.vitals.hpp > AutoXP_Settings.HealHPP then
+	elseif #autoxp.heals == 0 or me.vitals.hpp > AutoXP_Settings.HealHPP then
 		autoxp.low_since = nil
 	elseif not autoxp.low_since then
 		autoxp.low_since = os.clock()

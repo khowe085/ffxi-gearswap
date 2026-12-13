@@ -83,6 +83,17 @@ describe('AutoXP', function()
             assert.is_false(gs.user.state.AutoXP.value)
         end)
 
+        it('refuses a Pull list it can use none of, and starts with one it can use', function()
+            local gs = boot(settings({Pull = {'Slow', 'Dia'}}), nil, {spells = {'Cure IV'}})
+            gs:console('gs c toggle AutoXP')
+            assert.is_false(gs.user.state.AutoXP.value)
+            assert.is_true(has_line(gs:chat(), "Auto XP: you can't use Slow or Dia now."))
+
+            local one = boot(settings({Pull = {'Slow', 'Dia'}}), nil, {spells = {'Dia', 'Cure IV'}})
+            one:console('gs c toggle AutoXP')
+            assert.is_true(one.user.state.AutoXP.value)
+        end)
+
         it('starts with a Heal the character can\'t use, and says nothing of it', function()
             local gs = boot(nil, nil, {spells = {'Dia'}})
             gs:console('gs c toggle AutoXP')
@@ -230,6 +241,28 @@ describe('AutoXP', function()
                 assert.falsy(line:find('^Auto XP: Dia'))
             end
         end)
+
+        it('pulls with the first on a Pull list that\'s ready', function()
+            local gs = boot(settings({Pull = {'Slow', 'Dia'}}))
+            gs:console('gs c toggle AutoXP')
+            gs:play(1)
+            assert.same({on_toad('Slow')}, gs:action_entries())
+
+            local recast = boot(settings({Pull = {'Slow', 'Dia'}}))
+            recast.game:start_spell_recast('Slow', 30)
+            recast:console('gs c toggle AutoXP')
+            recast:play(1)
+            assert.same({on_toad('Dia')}, recast:action_entries())
+        end)
+
+        it('says why it waits when no pull on its list is ready', function()
+            local gs = boot(settings({Pull = {'Slow', 'Dia'}}))
+            gs.game.player.vitals.mp = 0
+            gs:console('gs c toggle AutoXP')
+            gs:play(2)
+            assert.equal(0, presses_f8(gs))
+            assert.is_true(has_line(gs:chat(), 'Auto XP: Slow: not enough MP.'))
+        end)
     end)
 
     describe('healing', function()
@@ -266,6 +299,69 @@ describe('AutoXP', function()
             gs:set_tp(1000)
             assert.same({}, gs:actions())
         end)
+
+        it('heals with the first on a Heal list the character can cast', function()
+            local gs = boot(settings({Heal = {'Cure V', 'Cure IV'}}))
+            gs.game.monster.claim_id = 0x0FFFFFF
+            gs:console('gs c toggle AutoXP')
+            gs.game.player.vitals.hpp = 40
+            gs:play(6)
+            assert.same({on_me('Cure IV')}, gs:action_entries())
+        end)
+
+        it('waits for the first on a Heal list while it\'s on recast, without falling back', function()
+            local gs = boot(settings({Heal = {'Cure IV', 'Cure III'}}))
+            gs.game:start_spell_recast('Cure IV', 9)
+            gs.game.monster.claim_id = 0x0FFFFFF
+            gs:console('gs c toggle AutoXP')
+            gs.game.player.vitals.hpp = 40
+            gs:play(7)
+            assert.same({}, gs:action_entries())
+            gs:play(3)
+            assert.same({on_me('Cure IV')}, gs:action_entries())
+        end)
+
+        -- Bio stands in for Drain, which a red mage can't cast: both are aimed at enemies.
+        it('uses a Heal aimed at enemies on the monster it fights', function()
+            local gs = boot(settings({Heal = 'Bio'}))
+            gs:console('gs c toggle AutoXP')
+            gs:engage()
+            gs.game.player.vitals.hpp = 40
+            gs:play(6)
+            assert.same({on_toad('Bio')}, gs:action_entries())
+        end)
+
+        it('holds no pulls at low HP for a Heal that can\'t go on the character', function()
+            local enemy = boot(settings({Heal = 'Bio'}))
+            enemy.game.player.vitals.hpp = 40
+            enemy:console('gs c toggle AutoXP')
+            enemy:play(1)
+            assert.equal(1, presses_f8(enemy))
+
+            local unknown = boot(nil, nil, {spells = {'Dia'}})
+            unknown.game.player.vitals.hpp = 40
+            unknown:console('gs c toggle AutoXP')
+            unknown:play(1)
+            assert.equal(1, presses_f8(unknown))
+        end)
+
+        it('keeps a Heal aimed at enemies for the monster it fights while idle', function()
+            local gs = boot(settings({Heal = 'Bio'}))
+            gs.game.monster.claim_id = 0x0FFFFFF
+            gs.game.player.vitals.hpp = 40
+            gs:console('gs c toggle AutoXP')
+            gs:play(7)
+            assert.same({}, gs:action_entries())
+        end)
+
+        it('uses a job ability as Heal on the character, and holds pulls for it', function()
+            local gs = boot(settings({Heal = 'Convert'}))
+            gs.game.player.vitals.hpp = 40
+            gs:console('gs c toggle AutoXP')
+            gs:play(6)
+            assert.equal(0, presses_f8(gs))
+            assert.same({on_me('Convert')}, gs:action_entries())
+        end)
     end)
 
     describe('debuffs', function()
@@ -301,6 +397,20 @@ describe('AutoXP', function()
             gs:engage()
             gs:play_until_action()
             assert.same({on_toad('Slow')}, gs:action_entries())
+        end)
+
+        it('counts the pull it used from a Pull list as used on the monster it pulled', function()
+            local gs = boot(settings({Pull = {'Slow', 'Dia'}, Debuffs = {'Dia', 'Paralyze'}}))
+            gs.game:start_spell_recast('Slow', 30)
+            gs:console('gs c toggle AutoXP')
+            gs:play(1)
+            assert.same({on_toad('Dia')}, gs:action_entries())
+            gs:finish_action()
+            gs:play(4)
+            assert.same({engage}, gs:action_entries())
+            gs:engage()
+            gs:play_until_action()
+            assert.same({on_toad('Paralyze')}, gs:action_entries())
         end)
 
         it('uses Pull\'s spell on a monster it didn\'t pull', function()
