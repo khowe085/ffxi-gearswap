@@ -407,10 +407,16 @@ local function buff_spell_target(spell_id)
 	return '<t>'
 end
 
---Sel's AutoBuffMode buffing with three more checks: enough MP for the spell, and, for a BLU spell that needs
---Unbridled Learning, that it's ready, so a cast isn't tried that can only fail; and a spell only an enemy can
---take goes at the monster targeted, not at the player.
+--os.clock() time until which AutoBuffMode casts nothing, so a buff can't land in the middle of a skillchain: 8
+--seconds on from each weapon skill or skillchain that lands on a monster the alliance has claimed.
+local skillchain_window_until = nil
+local skillchain_window_length = 8
+
+--Sel's AutoBuffMode buffing with four more checks: enough MP for the spell, and, for a BLU spell that needs
+--Unbridled Learning, that it's ready, so a cast isn't tried that can only fail; a spell only an enemy can
+--take goes at the monster targeted, not at the player; and nothing is cast while a skillchain window is open.
 function check_buff()
+	if skillchain_window_until and os.clock() < skillchain_window_until then return false end
 	if state.AutoBuffMode.value ~= 'Off' and not in_town then
 		local spell_recasts = windower.ffxi.get_spell_recasts()
 		local buff_list = buff_spell_lists[state.AutoBuffMode.value]
@@ -726,6 +732,13 @@ windower.raw_register_event('action', function(act)
 	if not action then return end
 
 	local chain = skillchain_by_message[action.add_effect_message]
+	if act.category == 3 and act.param ~= 0 then
+		local mob = windower.ffxi.get_mob_by_id(target.id)
+		if mob and mob.spawn_type == 16 and claimed_by_alliance(mob) then
+			skillchain_window_until = os.clock() + skillchain_window_length
+		end
+	end
+
 	if chain then
 		local mob = windower.ffxi.get_mob_by_id(target.id)
 		if mob and mob.spawn_type == 16 and math.sqrt(mob.distance) < 21 then

@@ -295,6 +295,14 @@ function select_default_macro_book()
 	end
 end
 
+AutoWS_List = {
+	['Foenaria'] = { { 'Origin', 1000 }, { 'Origin', 1750 }, { 'Origin', 2750 }, { 'Origin', 'AM2' }, { 'Origin', 'AM3' } },
+	['Empy'] = { { 'Torcleaver', 1000 }, { 'Torcleaver', 1750 }, { 'Torcleaver', 2750 }, { 'Torcleaver', 'AM2' }, { 'Torcleaver', 'AM3' } },
+	['Montante'] = { { 'Torcleaver', 1000 }, { 'Torcleaver', 1750 }, { 'Torcleaver', 2750 } },
+	['Naegling'] = { { 'Savage Blade', 1000 }, { 'Savage Blade', 1750 }, { 'Savage Blade', 2750 } },
+	['Loxotic'] = { { 'Judgment', 1000 }, { 'Judgment', 1750 }, { 'Judgment', 2750 } },
+}
+
 buff_spell_lists = {
 	Auto = { --Options for When are: Always, Engaged, Idle, OutOfCombat, Combat
 		{Name='Dread Spikes',	Buff='Dread Spikes',	SpellID=277,	When='Always'},
