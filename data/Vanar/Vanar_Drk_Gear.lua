@@ -296,11 +296,26 @@ function select_default_macro_book()
 end
 
 AutoWS_List = {
-	['Foenaria'] = { { 'Origin', 1000 }, { 'Origin', 1750 }, { 'Origin', 2750 }, { 'Origin', 'AM2' }, { 'Origin', 'AM3' } },
+	['Foenaria'] = { { 'Origin', 1000 }, { 'Origin', 1750 }, { 'Origin', 2750 }, { 'Origin', 'AM2' }, { 'Origin', 'AM3' }, { { 'Origin', 'Entropy', 'Origin' }, 1000 } },
 	['Empy'] = { { 'Torcleaver', 1000 }, { 'Torcleaver', 1750 }, { 'Torcleaver', 2750 }, { 'Torcleaver', 'AM2' }, { 'Torcleaver', 'AM3' } },
 	['Montante'] = { { 'Torcleaver', 1000 }, { 'Torcleaver', 1750 }, { 'Torcleaver', 2750 } },
 	['Naegling'] = { { 'Savage Blade', 1000 }, { 'Savage Blade', 1750 }, { 'Savage Blade', 2750 } },
 	['Loxotic'] = { { 'Judgment', 1000 }, { 'Judgment', 1750 }, { 'Judgment', 2750 } },
+}
+
+--gs c toggle AutoXP; the Auto XP comment in User-Globals.lua says what each field does. Its WS needs the Foenaria weapon set.
+AutoXP_Settings = {
+	Trusts = 'Default',
+	Healer = 'Yoran-Oran (UC)',
+	HealerMPP = 10,
+	Buffs = 'Auto',
+	WS = 'Origin > Entropy > Origin 1000',
+	Pull = {'Drain', 'Bio'},
+	PullRange = 20,
+	Debuffs = {},
+	Heal = {'Drain III', 'Drain II'},
+	HealHPP = 49,
+	HealSeconds = 0,
 }
 
 buff_spell_lists = {
