@@ -1,0 +1,162 @@
+local harness = require('harness')
+
+-- Vanar's own dark knight file, data/Vanar/Vanar_Drk_Gear.lua, with Auto Buff Mode off whatever the file starts it
+-- on, settled past what Sel and User-Globals.lua do in the seconds after a load.
+local function boot(options)
+    options = options or {}
+    options.character, options.main_job = 'Vanar', 'DRK'
+    options.sub_job = options.sub_job or 'SAM'
+    options.items = options.items or {}
+    options.user = function(user) user.state.AutoBuffMode:set('Off') end
+    local gs = harness.boot(options)
+    gs:play(harness.sel_load_time + 1)
+    gs:forget()
+    return gs
+end
+
+-- Answers the ability just used, giving its buff and recast unless refused, then plays at most a second, well inside
+-- the chain's 5 second wait for an answer, for the next action.
+local function ability_answered(gs, name, refused)
+    gs:traffic()
+    gs:finish_action()
+    if not refused then
+        gs.game:start_ability_recast(name, 300)
+        gs:gain_buff(name)
+    end
+    gs:play_until_action(1)
+end
+
+local function drain_pressed(gs, name)
+    gs:type('/ma "' .. (name or 'Drain III') .. '" <t>')
+    gs:play_until_action(1)
+end
+
+describe('Vanar\'s DRK drain', function()
+    it('waits for Nether Void first when it is ready', function()
+        local gs = boot()
+        drain_pressed(gs)
+        assert.same({'Nether Void'}, gs:actions())
+    end)
+
+    it('uses Dark Seal once Nether Void is answered', function()
+        local gs = boot()
+        drain_pressed(gs)
+        ability_answered(gs, 'Nether Void')
+        assert.same({'Dark Seal'}, gs:actions())
+    end)
+
+    it('goes out at the target once both are answered', function()
+        local gs = boot()
+        drain_pressed(gs)
+        ability_answered(gs, 'Nether Void')
+        ability_answered(gs, 'Dark Seal')
+        assert.same({{action = 'Drain III', target = 'Apex Toad'}}, gs:action_entries())
+    end)
+
+    it('goes out once both are answered even when the server refused them, without starting over', function()
+        local gs = boot()
+        drain_pressed(gs)
+        ability_answered(gs, 'Nether Void', true)
+        ability_answered(gs, 'Dark Seal', true)
+        assert.same({'Drain III'}, gs:actions())
+    end)
+
+    it('passes over an ability that gets no answer in 5 seconds', function()
+        local gs = boot()
+        drain_pressed(gs)
+        gs:traffic()
+        gs:play(4.5)
+        assert.same({}, gs:actions())
+        gs:play_until_action(1)
+        assert.same({'Dark Seal'}, gs:actions())
+    end)
+
+    it('drops another drain pressed between its abilities, and goes on with its own', function()
+        local gs = boot()
+        drain_pressed(gs)
+        gs:traffic()
+        gs:finish_action()
+        gs:type('/ma "Drain II" <t>')
+        gs:play_until_action(1)
+        assert.same({'Dark Seal'}, gs:actions())
+    end)
+
+    it('starts no chain while asleep, so the next drain once awake gets its abilities', function()
+        local gs = boot({buffs = {'Sleep'}})
+        gs:type('/ma "Drain III" <t>')
+        gs:play(1)
+        gs:lose_buff('Sleep')
+        gs:traffic()
+        drain_pressed(gs)
+        assert.same({'Nether Void'}, gs:actions())
+    end)
+
+    it('waits for the abilities again for the next drain once one has gone out', function()
+        local gs = boot()
+        drain_pressed(gs)
+        ability_answered(gs, 'Nether Void', true)
+        ability_answered(gs, 'Dark Seal', true)
+        gs:traffic()
+        gs:finish_action()
+        gs:play(5)
+        gs:traffic()
+        drain_pressed(gs, 'Drain II')
+        assert.same({'Nether Void'}, gs:actions())
+    end)
+
+    it('goes on to Dark Seal when Nether Void is on recast', function()
+        local gs = boot()
+        gs.game:start_ability_recast('Nether Void', 300)
+        drain_pressed(gs, 'Drain II')
+        assert.same({'Dark Seal'}, gs:actions())
+    end)
+
+    it('goes out at once with both on recast', function()
+        local gs = boot()
+        gs.game:start_ability_recast('Nether Void', 300)
+        gs.game:start_ability_recast('Dark Seal', 300)
+        gs:type('/ma "Drain" <t>')
+        assert.same({'Drain'}, gs:actions())
+    end)
+
+    it('goes out at once with both up', function()
+        local gs = boot({buffs = {'Nether Void', 'Dark Seal'}})
+        gs:type('/ma "Drain" <t>')
+        assert.same({'Drain'}, gs:actions())
+    end)
+
+    it('goes out at once under Amnesia, which stops the abilities', function()
+        local gs = boot({buffs = {'Amnesia'}})
+        gs:type('/ma "Drain" <t>')
+        assert.same({'Drain'}, gs:actions())
+    end)
+
+    it('spends neither ability while silenced', function()
+        local gs = boot({buffs = {'Silence'}})
+        gs:type('/ma "Drain III" <t>')
+        gs:play(1)
+        assert.same({}, gs:actions())
+    end)
+
+    it('spends neither ability while the drain is on recast', function()
+        local gs = boot()
+        gs.game:start_spell_recast('Drain III', 30)
+        gs:type('/ma "Drain III" <t>')
+        gs:play(1)
+        assert.same({}, gs:actions())
+    end)
+
+    it('spends neither ability without the MP for the drain', function()
+        local gs = boot()
+        gs.game.player.vitals.mp = 10
+        gs:type('/ma "Drain III" <t>')
+        gs:play(1)
+        assert.same({}, gs:actions())
+    end)
+
+    it('leaves other dark magic alone', function()
+        local gs = boot()
+        gs:type('/ma "Absorb-STR" <t>')
+        assert.same({'Absorb-STR'}, gs:actions())
+    end)
+end)

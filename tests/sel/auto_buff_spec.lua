@@ -106,3 +106,48 @@ describe('AutoBuffMode, User-Globals.lua\'s check_buff on Sel\'s tick', function
         assert.same({}, gs:action_entries())
     end)
 end)
+
+describe('AutoBuffMode in a skillchain window', function()
+    -- A weapon skill (category 3) by the actor given, landing on the Apex Toad, with the skillchain the add effect
+    -- message names, if one.
+    local function weapon_skill_lands(gs, actor_id, add_effect_message)
+        gs:send_action_packet({actor_id = actor_id, category = 3, param = 42,
+            targets = {{id = gs.game.monster.id, actions = {{message = 185, param = 500, reaction = 0, animation = 0,
+                effect = 0, stagger = 0, add_effect_message = add_effect_message or 0, add_effect_param = 0}}}}})
+    end
+
+    local function claimed(gs)
+        local pal = gs.game:add_party_member()
+        gs.game.monster.claim_id = pal.id
+        return pal
+    end
+
+    it('holds its spells for 8 seconds after a party member\'s weapon skill lands on a monster the party claimed', function()
+        local gs = boot('Auto')
+        local pal = claimed(gs)
+        weapon_skill_lands(gs, pal.id)
+        gs:play(7.5)
+        assert.same({}, gs:action_entries())
+        gs:play(1)
+        assert.same({on_me('Refresh III')}, gs:action_entries())
+    end)
+
+    it('holds them 8 seconds more from a skillchain', function()
+        local gs = boot('Auto')
+        local pal = claimed(gs)
+        weapon_skill_lands(gs, pal.id)
+        gs:play(5)
+        weapon_skill_lands(gs, gs.game.player.id, 288)
+        gs:play(7.5)
+        assert.same({}, gs:action_entries())
+    end)
+
+    it('casts as usual after a weapon skill on a monster no one in the party claimed', function()
+        local gs = boot('Auto')
+        local stranger = gs.game:add_party_member({in_party = false})
+        gs.game.monster.claim_id = stranger.id
+        weapon_skill_lands(gs, stranger.id)
+        gs:play(1)
+        assert.same({on_me('Refresh III')}, gs:action_entries())
+    end)
+end)
