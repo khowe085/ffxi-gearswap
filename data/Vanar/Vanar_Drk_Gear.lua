@@ -309,6 +309,7 @@ buff_spell_lists = {
 		{Name='Endark II',		Buff='Endark',			SpellID=856,	When='Always'},
 		{Name='Absorb-STR',		Buff='STR Boost',		SpellID=266,	When='Combat'},
 		{Name='Absorb-ACC',		Buff='Accuracy Boost',	SpellID=242,	When='Combat'},
+		{Name='Drain II',		Buff='Max HP Boost',	SpellID=880,	When='Combat'},
 	},
 
 	Default = {
