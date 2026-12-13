@@ -735,6 +735,96 @@ describe('DRK\'s buff spells', function()
         assert.same({}, gs:actions())
     end)
 
+    describe('Auto Buff Mode with a spell only an enemy can take, Absorb-STR, in the list', function()
+        local function absorbing()
+            local gs = boot_ticking({buffs = {'Last Resort', 'Scarlet Delirium', 'Dread Spikes'}})
+            gs.user.buff_spell_lists.Auto = {
+                {Name = 'Absorb-STR', Buff = 'STR Boost', SpellID = 266, When = 'Combat'},
+            }
+            gs:console('gs c set AutoBuffMode Auto')
+            gs:monster_hits()
+            return gs
+        end
+
+        it('casts it on the monster targeted', function()
+            local gs = absorbing()
+            gs:play_until_action()
+            assert.same({{action = 'Absorb-STR', target = 'Apex Toad'}}, gs:action_entries())
+        end)
+
+        it('casts nothing with nothing targeted', function()
+            local gs = absorbing()
+            gs.game:target(nil)
+            gs:play(3)
+            assert.same({}, gs:actions())
+        end)
+
+        it('casts nothing with a player targeted', function()
+            local gs = absorbing()
+            jobby.target_a_player(gs)
+            gs:play(3)
+            assert.same({}, gs:actions())
+        end)
+
+        it('casts nothing with the monster targeted dead', function()
+            local gs = absorbing()
+            gs.game.monster.hpp = 0
+            gs:play(3)
+            assert.same({}, gs:actions())
+        end)
+
+        it('casts it on a monster a party member claimed', function()
+            local gs = absorbing()
+            gs.game.monster.claim_id = gs.game:add_party_member().id
+            gs:play_until_action()
+            assert.same({{action = 'Absorb-STR', target = 'Apex Toad'}}, gs:action_entries())
+        end)
+
+        it('casts it on a monster 20 yalms off, in its range', function()
+            local gs = absorbing()
+            gs.game.monster.distance = 20 ^ 2
+            gs:play_until_action()
+            assert.same({{action = 'Absorb-STR', target = 'Apex Toad'}}, gs:action_entries())
+        end)
+
+        it('casts nothing at a monster no one has claimed, so it pulls nothing', function()
+            local gs = boot_ticking({buffs = {'Last Resort', 'Scarlet Delirium', 'Dread Spikes'}})
+            gs.user.buff_spell_lists.Auto = {
+                {Name = 'Absorb-STR', Buff = 'STR Boost', SpellID = 266, When = 'Always'},
+            }
+            gs:console('gs c set AutoBuffMode Auto')
+            gs:play(3)
+            assert.same({}, gs:actions())
+        end)
+
+        it('casts nothing at a monster another party has claimed', function()
+            local gs = absorbing()
+            gs.game.monster.claim_id = 0x1234567
+            gs:play(3)
+            assert.same({}, gs:actions())
+        end)
+
+        it('casts nothing at a monster out of its range', function()
+            local gs = absorbing()
+            gs.game.monster.distance = 25 ^ 2
+            gs:play(3)
+            assert.same({}, gs:actions())
+        end)
+
+        it('goes on to the next spell in the list when it has nowhere to go', function()
+            local gs = boot_ticking({buffs = {'Last Resort', 'Scarlet Delirium'}})
+            gs.user.buff_spell_lists.Auto = {
+                {Name = 'Absorb-STR', Buff = 'STR Boost', SpellID = 266, When = 'Combat'},
+                {Name = 'Dread Spikes', Buff = 'Dread Spikes', SpellID = 277, When = 'Combat'},
+            }
+            gs:console('gs c set AutoBuffMode Auto')
+            gs:monster_hits()
+            gs.game:target(nil)
+            gs:play_until_action()
+            assert.same({'Dread Spikes'}, gs:actions())
+        end)
+    end)
+
     it('buff up casts Dread Spikes from the Default list', function()
         local gs = boot_ticking()
         gs:console('gs c buffup')

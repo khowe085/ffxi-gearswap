@@ -10,6 +10,9 @@ function character_user_job_setup()
 	state.Weapons:options('Foenaria','Montante','Empy','Naegling','Loxotic')
 	state.ExtraMeleeMode = M{['description']='Extra Melee Mode','None'}
 	state.Passive = M{['description'] = 'Passive Mode','None','MP','Twilight'}
+	state.AutoBuffMode = M{['description'] = 'Auto Buff Mode','Off','Auto'}
+
+	ws_buff_list = S{'Catastrophe','Origin','Torcleaver','Cross Reaper','Savage Blade','Insurgency','Entropy','Resolution'}
 
 	-- Additional local binds
 	send_command('bind ^` input /ja "Hasso" <me>')
@@ -290,4 +293,111 @@ function select_default_macro_book()
 	else
 		set_macro_page(5, 15)
 	end
+end
+
+buff_spell_lists = {
+	Auto = { --Options for When are: Always, Engaged, Idle, OutOfCombat, Combat
+		{Name='Dread Spikes',	Buff='Dread Spikes',	SpellID=277,	When='Always'},
+		{Name='Endark II',		Buff='Endark',			SpellID=856,	When='Always'},
+		{Name='Absorb-STR',		Buff='STR Boost',		SpellID=266,	When='Combat'},
+		{Name='Absorb-ACC',		Buff='Accuracy Boost',	SpellID=242,	When='Combat'},
+	},
+
+	Default = {
+		{Name='Dread Spikes',	Buff='Dread Spikes',	SpellID=277,	Reapply=false},
+		{Name='Endark II',		Buff='Endark',			SpellID=856,	Reapply=false},
+	},
+}
+
+--Drains wait for Nether Void, then Dark Seal, each used first when it is ready and its buff is down; one on
+--recast is passed over, and with neither to use the drain goes out at once.
+local drain_spells = S{'Drain','Drain II','Drain III'}
+local drain_abilities = {
+	{name='Nether Void', recast=91},
+	{name='Dark Seal', recast=89},
+}
+
+--The resent drain, which passes untouched until the os.clock() time drain_refire_until.
+local drain_refire, drain_refire_until = nil, 0
+--The abilities still to use before the drain is resent; other drains are dropped while it is set.
+local drain_chain = nil
+
+--A step that gets no aftercast in this many seconds is passed over, and the drain goes out without it.
+local drain_chain_timeout = 5
+
+local function drain_chain_send(chain)
+	if drain_chain ~= chain then return end
+	--Sent before the framework's next_cast, the action would be parked in MiniQueue and lost when the spell clears it.
+	local wait = next_cast - os.clock()
+	if wait > 0 then
+		drain_chain_send:schedule(wait + .05, chain)
+		return
+	end
+
+	chain.step_id = chain.step_id + 1
+	local step_id = chain.step_id
+	local ability = chain.abilities[chain.step]
+	if not ability then
+		drain_chain = nil
+		drain_refire, drain_refire_until = chain.name, os.clock() + 1
+		windower.chat.input('/ma "'..chain.name..'" '..chain.target)
+		return
+	end
+
+	windower.chat.input('/ja "'..ability..'" <me>')
+	add_tick_delay(drain_chain_timeout)
+	local timeout = function()
+		if drain_chain == chain and chain.step_id == step_id then
+			chain.step = chain.step + 1
+			drain_chain_send(chain)
+		end
+	end
+	timeout:schedule(drain_chain_timeout)
+end
+
+function user_job_filter_precast(spell, spellMap, eventArgs)
+	if not drain_spells:contains(spell.english) or spell.test then return end
+	--Silenced, the drain would fail after the abilities were spent; under Amnesia the abilities would.
+	if buffactive['Silence'] or buffactive['Mute'] or buffactive['Omerta'] then return end
+	if buffactive['Amnesia'] or buffactive['Impairment'] then return end
+
+	if os.clock() >= drain_refire_until then drain_refire = nil end
+	if drain_refire == spell.english then
+		drain_refire = nil
+		return
+	end
+	if drain_chain then
+		eventArgs.cancel = true
+		return
+	end
+	--A drain that can't go out would leave the abilities spent on whatever dark magic came next.
+	if ((windower.ffxi.get_spell_recasts()[spell.recast_id] or 0) / 60) > 1 then return end
+	if actual_cost(spell) > player.mp or silent_check_disable() then return end
+
+	local recasts = windower.ffxi.get_ability_recasts()
+	local abilities = {}
+	for _, ability in ipairs(drain_abilities) do
+		if not buffactive[ability.name] and recasts[ability.recast] == 0 then
+			abilities[#abilities + 1] = ability.name
+		end
+	end
+	if #abilities == 0 then return end
+
+	eventArgs.cancel = true
+	--Mid-action, the first ability would be refused.
+	if midaction() then return end
+
+	drain_chain = {abilities = abilities, step = 1, step_id = 0, name = spell.english, target = spell.target.raw or '<t>'}
+	--Scheduled so that this spell's cancel is done before the first ability is sent.
+	drain_chain_send:schedule(0, drain_chain)
+end
+
+--A failed or refused ability moves the chain on too, so the drain goes out without it.
+function user_job_aftercast(spell, spellMap, eventArgs)
+	local chain = drain_chain
+	if not chain or spell.english ~= chain.abilities[chain.step] then return end
+	chain.step = chain.step + 1
+	chain.step_id = chain.step_id + 1
+	--Scheduled so that default_aftercast has set next_cast before the next step reads it.
+	drain_chain_send:schedule(0, drain_chain)
 end

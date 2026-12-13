@@ -381,8 +381,35 @@ function check_amnesia(spell, spellMap, eventArgs)
 	return true
 end
 
---Sel's AutoBuffMode buffing with two more checks: enough MP for the spell, and, for a BLU spell that needs
---Unbridled Learning, that it's ready, so a cast isn't tried that can only fail.
+--Yalms a range-12 spell, as every enemy spell a buff list holds, reaches past the monster's own size.
+local enemy_spell_reach = 20.4
+
+local function claimed_by_alliance(mob)
+	if mob.claim_id == 0 then return false end
+	for _, member in pairs(windower.ffxi.get_party()) do
+		if type(member) == 'table' and member.mob and member.mob.id == mob.claim_id then return true end
+	end
+	return false
+end
+
+--Where a buff list spell goes: <me> for one the player can take, or <t> for one only an enemy can take (as
+--Absorb-STR), and then only with a living monster targeted that the alliance has claimed (so nothing is pulled)
+--and that is in reach. nil when it has nowhere to go.
+local function buff_spell_target(spell_id)
+	local targets = res.spells[spell_id].targets
+	if targets:contains('Self') then return '<me>' end
+	if not targets:contains('Enemy') then return end
+
+	local target = windower.ffxi.get_mob_by_target('t')
+	if not (target and target.spawn_type == 16 and target.hpp > 0 and claimed_by_alliance(target)) then return end
+	--Windower's mob distance is squared.
+	if math.sqrt(target.distance) > enemy_spell_reach + target.model_size then return end
+	return '<t>'
+end
+
+--Sel's AutoBuffMode buffing with three more checks: enough MP for the spell, and, for a BLU spell that needs
+--Unbridled Learning, that it's ready, so a cast isn't tried that can only fail; and a spell only an enemy can
+--take goes at the monster targeted, not at the player.
 function check_buff()
 	if state.AutoBuffMode.value ~= 'Off' and not in_town then
 		local spell_recasts = windower.ffxi.get_spell_recasts()
@@ -390,8 +417,9 @@ function check_buff()
 
 		for i in pairs(buff_list) do
 			local buff_spell = buff_list[i]
+			local target = buff_spell_target(buff_spell.SpellID)
 
-			if not buffactive[buff_spell.Buff]
+			if target and not buffactive[buff_spell.Buff]
 				and (buff_spell.When == 'Always'
 					or (buff_spell.When == 'Combat' and in_combat)
 					or (buff_spell.When == 'Engaged' and player.status == 'Engaged')
@@ -401,7 +429,7 @@ function check_buff()
 				and silent_can_cast(buff_spell.Name)
 				and actual_cost(buff_spell.SpellID) <= player.mp
 				and not (unbridled_spells and unbridled_ready and unbridled_spells:contains(buff_spell.Name) and not unbridled_ready()) then
-				windower.chat.input('/ma "'..buff_spell.Name..'" <me>')
+				windower.chat.input('/ma "'..buff_spell.Name..'" '..target)
 				add_tick_delay()
 				return true
 			end
