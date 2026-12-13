@@ -7,7 +7,7 @@ function character_user_job_setup()
     state.PhysicalDefenseMode:options('PDT','NukeLock')
 	state.MagicalDefenseMode:options('MDT')
 	state.ResistDefenseMode:options('MEVA')
-	state.BuffWeaponsMode = M{'Always','Never'}
+	state.BuffWeaponsMode = M{'Never','Always'}
 	state.AutoBuffMode = M{['description'] = 'Auto Buff Mode','Off','Auto','AutoMelee','AutoMage'}
 	state.Weapons:options('Naegling','Almace','Maxentius','Tauret','Enspell','Crocea','Naegbron','Naegling Acc','Albron','Almace Acc','Maxbron','Maxentius Acc','Taurbron','Tauret Acc','Dual Enspell','CroceaBron','Crocea Acc')
 	--Start with the weapons unlocked, so idle and casting sets can change main and sub out of combat. While engaged they stay put.
@@ -22,8 +22,8 @@ function character_user_job_setup()
 	state.WeaponSets:options('Default','Dual')
 
 	weapon_sets = {
-		['Default'] = {'Naegling','Almace','Maxentius','Tauret','Enspell','Crocea'},
-		['Dual'] = {'Naegbron','Naegling Acc','Albron','Almace Acc','Maxbron','Maxentius Acc','Taurbron','Tauret Acc','Dual Enspell','CroceaBron','Crocea Acc'},
+		['Default'] = {'Crocea','Maxentius','Naegling','Almace','Tauret','Enspell'},
+		['Dual'] = {'CroceaBron','Crocea Acc', 'Maxbron','Maxentius Acc','Naegbron','Naegling Acc','Albron','Almace Acc','Taurbron','Tauret Acc','Dual Enspell',},
 	}
 
 	default_weapons = 'Crocea'
@@ -120,69 +120,41 @@ function init_gear_sets()
 	sets.precast.FullFC = {main="Crocea Mors",
 		head="Atro. Chapeau +4",ear1="Loquac. Earring",ear2="Leth. Earring +1",
 		body="Viti. Tabard +4",hands="Jhakri Cuffs +2",ring1="Jhakri Ring",ring2="Prolix Ring",
-		back="Fi Follet Cape +1",waist="Embla Sash",feet="Chelona Boots"}
+		back="Fi Follet Cape +1",waist="Embla Sash",feet="Volte Gaiters"}
 
 	-- FC 52 with Crocea Mors, 32 without, once Twilight Cloak takes the head and body
 	sets.precast.FC.Impact = set_combine(sets.precast.FullFC, {head=empty})
 	sets.precast.FC.Dispelga = set_combine(sets.precast.FC, {})
 
-	-- WSD 57; Fotia Gorget fTP +25/256 a hit
-	sets.precast.WS = {range=empty,ammo="Coiste Bodhar",
-		head="Viti. Chapeau +4",neck="Fotia Gorget",ear1="Moonshade Earring",ear2="Leth. Earring +1",
-		body="Lethargy Sayon +3",hands="Atro. Gloves +4",ring1="Epaminondas's Ring",ring2="Karieyh Ring",
-		back=gear.str_wsd_jse_back,waist="Eschan Stone",legs="Nyame Flanchard",feet="Leth. Houseaux +3"}
+	sets.precast.WS = {
+		ammo="Coiste Bodhar",
+		head="Viti. Chapeau +4",
+		body="Nyame Mail",
+		hands="Atro. Gloves +4",
+		legs="Nyame Flanchard",
+		feet="Leth. Houseaux +3",
+		neck="Rep. Plat. Medal",
+		waist="Sailfi Belt +1",
+		left_ear="Moonshade Earring",
+		right_ear="Leth. Earring +1",
+		left_ring="Epaminondas's Ring",
+		right_ring="Karieyh Ring",
+		back=gear.str_wsd_jse_back
+	}
 
-	sets.precast.WS.Acc = set_combine(sets.precast.Step, {neck="Fotia Gorget"})
+	 sets.precast.WS.Acc = set_combine(sets.precast.Step, {neck="Fotia Gorget", waist="Eschan Stone"})
 
-	-- WSD 33, DA 21; Fotia Gorget and Fotia Belt fTP +25/256 a hit each
-	sets.precast.WS['Requiescat'] = {range=empty,ammo="Coiste Bodhar",
-		head="Viti. Chapeau +4",neck="Fotia Gorget",ear1="Moonshade Earring",ear2="Leth. Earring +1",
-		body="Lethargy Sayon +3",hands="Leth. Ganth. +3",ring1="Karieyh Ring",ring2="Jhakri Ring",
-		back=gear.da_jse_back,waist="Fotia Belt",legs="Nyame Flanchard",feet="Leth. Houseaux +3"}
-	sets.precast.WS['Requiescat'].Acc = set_combine(sets.precast.WS.Acc, {})
-
-	-- Crit 10, DA 23; Fotia Gorget and Fotia Belt fTP +25/256 a hit each
-	sets.precast.WS['Chant du Cygne'] = set_combine(sets.precast.WS['Requiescat'], {hands="Nyame Gauntlets",ring1="Lehko's Ring",ring2="Rajas Ring"})
-	sets.precast.WS['Chant du Cygne'].Acc = set_combine(sets.precast.WS.Acc, {})
-
-	sets.precast.WS['Evisceration'] = sets.precast.WS['Chant du Cygne']
-
-	-- WSD 58
-	sets.precast.WS['Savage Blade'] = {range=empty,ammo="Coiste Bodhar",
-		head="Viti. Chapeau +4",neck="Rep. Plat. Medal",ear1="Moonshade Earring",ear2="Leth. Earring +1",
-		body="Nyame Mail",hands="Atro. Gloves +4",ring1="Epaminondas's Ring",ring2="Karieyh Ring",
-		back=gear.str_wsd_jse_back,waist="Eschan Stone",legs="Leth. Fuseau +3",feet="Leth. Houseaux +3"}
-	sets.precast.WS['Savage Blade'].Acc = set_combine(sets.precast.WS.Acc, {})
-	-- WSD 67
-	sets.precast.WS['Savage Blade'].Naegling = set_combine(sets.precast.WS['Savage Blade'], {legs="Nyame Flanchard"})
-	sets.precast.WS['Savage Blade']['Naegling Acc'] = set_combine(sets.precast.WS['Savage Blade'], {waist="Sailfi Belt +1",legs="Nyame Flanchard"})
-	sets.precast.WS['Savage Blade'].Crocea = set_combine(sets.precast.WS['Savage Blade'], {waist="Sailfi Belt +1",legs="Nyame Flanchard"})
-	sets.precast.WS['Savage Blade']['Crocea Acc'] = set_combine(sets.precast.WS['Savage Blade'], {waist="Sailfi Belt +1",legs="Nyame Flanchard"})
-	-- WSD 57
-	sets.precast.WS['Savage Blade'].CroceaBron = set_combine(sets.precast.WS['Savage Blade'], {body="Lethargy Sayon +3",waist="Sailfi Belt +1",legs="Nyame Flanchard"})
-
-	-- WSD 39; Atrophy set (2 pieces): Acc +15; Fotia Belt fTP +25/256 on the first hit
-	sets.precast.WS['Black Halo'] = {range=empty,ammo="Coiste Bodhar",
-		head="Atro. Chapeau +4",neck="Rep. Plat. Medal",ear1="Moonshade Earring",ear2="Leth. Earring +1",
-		body="Lethargy Sayon +3",hands="Atro. Gloves +4",ring1="Epaminondas's Ring",ring2="Karieyh Ring",
-		back=gear.str_wsd_jse_back,waist="Fotia Belt",legs="Leth. Fuseau +3",feet="Leth. Houseaux +3"}
-	sets.precast.WS['Black Halo'].Acc = set_combine(sets.precast.WS.Acc, {})
-	-- WSD 45; Fotia Gorget fTP +25/256 on the first hit
-	sets.precast.WS['Black Halo'].Maxentius = set_combine(sets.precast.WS['Black Halo'], {head="Viti. Chapeau +4",neck="Fotia Gorget",ring2="Murky Ring",waist="Eschan Stone"})
-	-- WSD 48; Fotia Gorget fTP +25/256 on the first hit
-	sets.precast.WS['Black Halo']['Maxentius Acc'] = set_combine(sets.precast.WS['Black Halo'], {head="Viti. Chapeau +4",neck="Fotia Gorget",waist="Sailfi Belt +1"})
-
-	-- WSD 47, MAB 265, Magic Damage 94
 	sets.precast.WS['Sanguine Blade'] = {range=empty,ammo="Pemphredo Tathlum",
-		head="Leth. Chappel +3",neck="Sanctity Necklace",ear1="Friomisi Earring",ear2="Leth. Earring +1",
-		body="Nyame Mail",hands="Jhakri Cuffs +2",ring1="Epaminondas's Ring",ring2="Karieyh Ring",
-		back=gear.str_wsd_jse_back,waist="Eschan Stone",legs="Leth. Fuseau +3",feet="Leth. Houseaux +3"}
+		head="Leth. Chappel +3",neck="Dls. Torque +2",ear1="Alabaster Earring",ear2="Leth. Earring +1",
+		body="Lethargy Sayon +3",hands="Leth. Ganth. +3",ring1="Stikini Ring",ring2="Murky Ring",
+		back=gear.int_enfeebling_jse_back,waist="Obstin. Sash",legs="Leth. Fuseau +3",feet="Leth. Houseaux +3"}
 
-	-- Fotia Belt: fTP +25/256, and its Accuracy 10 counts as Macc
-	sets.precast.WS['Seraph Blade'] = set_combine(sets.precast.WS['Sanguine Blade'], {ear1="Moonshade Earring",waist="Fotia Belt"})
+	-- Macc 421, WSD 12, MAB 284, Magic Damage 180, TP Bonus 250
+	sets.precast.WS['Seraph Blade'] = set_combine(sets.precast.WS['Sanguine Blade'], {ear1="Moonshade Earring"})
 
 	sets.precast.WS['Shining Strike'] = sets.precast.WS['Seraph Blade']
-	sets.precast.WS['Flash Nova'] = set_combine(sets.precast.WS['Sanguine Blade'], {waist="Fotia Belt"})
+	-- Macc 432, WSD 12, MAB 284, Magic Damage 180
+	sets.precast.WS['Flash Nova'] = set_combine(sets.precast.WS['Sanguine Blade'], {})
 
 	sets.precast.WS['Aeolian Edge'] = set_combine(sets.precast.WS['Seraph Blade'], {})
 
@@ -190,7 +162,7 @@ function init_gear_sets()
 
 	-- Atrophy set (4 pieces): Macc +45
 	sets.precast.WS['Sanguine Blade'].Acc = {range=empty,ammo="Pemphredo Tathlum",
-		head="Atro. Chapeau +4",neck="Dls. Torque +1",ear1="Snotra Earring",ear2="Leth. Earring +1",
+		head="Atro. Chapeau +4",neck="Dls. Torque +2",ear1="Snotra Earring",ear2="Leth. Earring +1",
 		body="Atrophy Tabard +4",hands="Atro. Gloves +4",ring1="Stikini Ring",ring2="Stikini Ring",
 		back=gear.int_enfeebling_jse_back,waist="Obstin. Sash",legs="Atro. Tights +4",feet="Leth. Houseaux +3"}
 	sets.precast.WS['Seraph Blade'].Acc = set_combine(sets.precast.WS['Sanguine Blade'].Acc, {})
@@ -199,7 +171,7 @@ function init_gear_sets()
 
 	sets.MaxTP = {ear1="Brutal Earring"}	-- DA 5
 	sets.AccMaxTP = {ear1="Alabaster Earring"}	-- Acc 11
-	sets.MagicalMaxTP = {ear1="Friomisi Earring"}	-- MAB 10
+	sets.MagicalMaxTP = {ear1="Alabaster Earring"}	-- Macc 11
 
 	-- Haste 26 (cap 26), FC 44, DT 49
 	sets.midcast.FastRecast = {ammo="Hasty Pinion",
@@ -230,7 +202,7 @@ function init_gear_sets()
 
 	-- Enhancing skill 545, duration x3.25, Haste 26 (cap 26), FC 30 (50 with Crocea Mors)
 	sets.midcast['Enhancing Magic'] = {main="Crocea Mors",sub="Ammurapi Shield",ammo="Hasty Pinion",
-		head="Telchine Cap",neck="Dls. Torque +1",ear1="Alabaster Earring",ear2="Leth. Earring +1",
+		head="Telchine Cap",neck="Dls. Torque +2",ear1="Alabaster Earring",ear2="Leth. Earring +1",
 		body="Viti. Tabard +4",hands="Atro. Gloves +4",ring1="Murky Ring",ring2="Prolix Ring",
 		back="Ghostfyre Cape",waist="Embla Sash",legs="Telchine Braconi",feet="Leth. Houseaux +3"}
 
@@ -269,12 +241,12 @@ function init_gear_sets()
 	sets.Self_Phalanx.DW = {}
 
 	sets.midcast['Enfeebling Magic'] = {main="Bunzi's Rod",sub="Ammurapi Shield",range="Ullr",ammo=empty,
-		head="Viti. Chapeau +4",neck="Dls. Torque +1",ear1="Snotra Earring",ear2="Leth. Earring +1",
+		head="Viti. Chapeau +4",neck="Dls. Torque +2",ear1="Snotra Earring",ear2="Leth. Earring +1",
 		body="Lethargy Sayon +3",hands="Leth. Ganth. +3",ring1="Stikini Ring",ring2="Stikini Ring",
 		back=gear.mnd_enfeebling_jse_back,waist="Obstin. Sash",legs="Leth. Fuseau +3",feet="Viti. Boots +4"}
 
 	sets.midcast['Enfeebling Magic'].Resistant = {main="Bunzi's Rod",sub="Ammurapi Shield",range="Ullr",ammo=empty,
-		head="Viti. Chapeau +4",neck="Dls. Torque +1",ear1="Snotra Earring",ear2="Leth. Earring +1",
+		head="Viti. Chapeau +4",neck="Dls. Torque +2",ear1="Snotra Earring",ear2="Leth. Earring +1",
 		body="Atrophy Tabard +4",hands="Leth. Ganth. +3",ring1="Stikini Ring",ring2="Stikini Ring",
 		back=gear.mnd_enfeebling_jse_back,waist="Obstin. Sash",legs="Atro. Tights +4",feet="Viti. Boots +4"}
 
@@ -282,7 +254,7 @@ function init_gear_sets()
 
 	-- Lethargy set (5 pieces): duration +50% with Composure
 	sets.midcast.Sleep = {main="Bunzi's Rod",sub="Ammurapi Shield",range="Ullr",ammo=empty,
-		head="Leth. Chappel +3",neck="Dls. Torque +1",ear1="Snotra Earring",ear2="Leth. Earring +1",
+		head="Leth. Chappel +3",neck="Dls. Torque +2",ear1="Snotra Earring",ear2="Leth. Earring +1",
 		body="Lethargy Sayon +3",hands="Leth. Ganth. +3",ring1="Stikini Ring",ring2="Stikini Ring",
 		back=gear.int_enfeebling_jse_back,waist="Obstin. Sash",legs="Leth. Fuseau +3",feet="Leth. Houseaux +3"}
 
@@ -295,7 +267,7 @@ function init_gear_sets()
 	sets.midcast.Diaga = set_combine(sets.midcast.Sleep, sets.TreasureHunter)
 
 	sets.midcast.Sleep.Resistant = {main="Bunzi's Rod",sub="Ammurapi Shield",range="Ullr",ammo=empty,
-		head="Viti. Chapeau +4",neck="Dls. Torque +1",ear1="Snotra Earring",ear2="Leth. Earring +1",
+		head="Viti. Chapeau +4",neck="Dls. Torque +2",ear1="Snotra Earring",ear2="Leth. Earring +1",
 		body="Atrophy Tabard +4",hands="Leth. Ganth. +3",ring1="Stikini Ring",ring2="Stikini Ring",
 		back=gear.int_enfeebling_jse_back,waist="Obstin. Sash",legs="Atro. Tights +4",feet="Viti. Boots +4"}
 
@@ -340,7 +312,7 @@ function init_gear_sets()
 	sets.midcast.Paralyze.DW = sets.midcast.Addle.DW
 	sets.midcast.Slow.DW = sets.midcast.Addle.DW
 
-	sets.midcast.Gravity = set_combine(sets.midcast['Enfeebling Magic'], {back=gear.int_enfeebling_jse_back})
+	sets.midcast.Gravity = set_combine(sets.midcast['Enfeebling Magic'], {neck="Dls. Torque +2", back=gear.int_enfeebling_jse_back})
 
 	sets.midcast.Gravity.Resistant = set_combine(sets.midcast.Sleep.Resistant, {})
 
@@ -368,12 +340,12 @@ function init_gear_sets()
 	-- DT 53 (cap 50)
 	sets.midcast['Elemental Magic'].DT = set_combine(sets.midcast['Elemental Magic'], {ear1="Alabaster Earring",ring1="Murky Ring",ring2="Ayanmo Ring"})
 
-	sets.midcast['Elemental Magic'].Resistant = set_combine(sets.midcast['Elemental Magic'], {range="Ullr",ammo=empty,neck="Dls. Torque +1",waist="Obstin. Sash"})
+	sets.midcast['Elemental Magic'].Resistant = set_combine(sets.midcast['Elemental Magic'], {range="Ullr",ammo=empty,neck="Dls. Torque +2",waist="Obstin. Sash"})
 
 	sets.midcast['Elemental Magic'].Proc = {main="Gleti's Knife",sub="Forfend +1",range=empty,ammo="Hasty Pinion",
-		head="Atro. Chapeau +4",neck="Dls. Torque +1",ear1="Snotra Earring",ear2="Leth. Earring +1",
-		body="Viti. Tabard +4",hands="Atro. Gloves +4",ring1="Stikini Ring",ring2="Prolix Ring",
-		back=gear.mnd_enfeebling_jse_back,waist="Obstin. Sash",legs="Atro. Tights +4",feet="Vanya Clogs"}
+		head="Atro. Chapeau +4",neck="Dls. Torque +2",ear1="Alabaster Earring",ear2="Leth. Earring +1",
+		body="Viti. Tabard +4",hands="Atro. Gloves +4",ring1="Murky Ring",ring2="Stikini Ring",
+		back=gear.mnd_enfeebling_jse_back,waist="Obstin. Sash",legs="Atro. Tights +4",feet="Chelona Boots"}
 
 	sets.midcast['Elemental Magic'].HighTierNuke = set_combine(sets.midcast['Elemental Magic'], {})
 
@@ -389,13 +361,13 @@ function init_gear_sets()
 
 	-- Atrophy set (2 pieces): Macc +15
 	sets.midcast.Impact = {main="Bunzi's Rod",sub="Ammurapi Shield",range="Ullr",ammo=empty,
-		head=empty,neck="Dls. Torque +1",ear1="Snotra Earring",ear2="Leth. Earring +1",
+		head=empty,neck="Dls. Torque +2",ear1="Snotra Earring",ear2="Leth. Earring +1",
 		hands="Atro. Gloves +4",ring1="Stikini Ring",ring2="Stikini Ring",
 		back=gear.int_enfeebling_jse_back,waist="Obstin. Sash",legs="Atro. Tights +4",feet="Leth. Houseaux +3"}
 
 	-- Atrophy set (4 pieces): Macc +45
 	sets.midcast['Dark Magic'] = {main="Bunzi's Rod",sub="Ammurapi Shield",range="Ullr",ammo=empty,
-		head="Atro. Chapeau +4",neck="Dls. Torque +1",ear1="Snotra Earring",ear2="Leth. Earring +1",
+		head="Atro. Chapeau +4",neck="Dls. Torque +2",ear1="Snotra Earring",ear2="Leth. Earring +1",
 		body="Atrophy Tabard +4",hands="Atro. Gloves +4",ring1="Stikini Ring",ring2="Stikini Ring",
 		back=gear.int_enfeebling_jse_back,waist="Obstin. Sash",legs="Atro. Tights +4",feet="Leth. Houseaux +3"}
 
@@ -434,10 +406,7 @@ function init_gear_sets()
 	sets.buff.Doom = {}
 
 	-- Refresh 8 (11 with the weapons free), Fucho-no-Obi latent Refresh +1, MP recovered while healing +5
-	sets.resting = {main=gear.colada_refresh,sub="Archduke's Shield",range=empty,
-		head="Viti. Chapeau +4",neck="Sibyl Scarf",ear1="Alabaster Earring",ear2="Etiolation Earring",
-		body="Lethargy Sayon +3",hands="Leth. Ganth. +3",ring1="Murky Ring",ring2="Ayanmo Ring",
-		back=gear.da_jse_back,waist="Fucho-no-Obi",legs="Leth. Fuseau +3",feet="Chelona Boots"}
+	sets.resting = set_combine(sets.idle, {waist="Fucho-no-Obi",feet="Chelona Boots"})
 
 	-- Movement speed 18%, DT 58
 	sets.Ballista = {main=gear.colada_refresh,sub="Forfend +1",range=empty,
@@ -445,11 +414,11 @@ function init_gear_sets()
 		body="Lethargy Sayon +3",hands="Leth. Ganth. +3",ring1="Murky Ring",ring2="Ayanmo Ring",
 		back=gear.da_jse_back,waist="Flume Belt",legs="Carmine Cuisses +1",feet="Viti. Boots +4"}
 
-	-- Refresh 8 (11 with the weapons free), DT 48, PDT 4, MDT 3
+	-- Refresh 10 (13 with the weapons free), DT 48, PDT 4, MDT 3
 	sets.idle = {main=gear.colada_refresh,sub="Archduke's Shield",range=empty,
 		head="Viti. Chapeau +4",neck="Sibyl Scarf",ear1="Alabaster Earring",ear2="Etiolation Earring",
 		body="Lethargy Sayon +3",hands="Leth. Ganth. +3",ring1="Murky Ring",ring2="Ayanmo Ring",
-		back=gear.da_jse_back,waist="Flume Belt",legs="Leth. Fuseau +3",feet="Viti. Boots +4"}
+		back=gear.da_jse_back,waist="Flume Belt",legs="Volte Brais",feet="Volte Gaiters"}
 
 	-- DT 58, PDT 8 with Forfend +1
 	sets.idle.PDT = set_combine(sets.idle, {sub="Forfend +1",head="Leth. Chappel +3"})
@@ -503,13 +472,13 @@ function init_gear_sets()
 		body="Lethargy Sayon +3",hands="Leth. Ganth. +3",ring1="Lehko's Ring",ring2="Murky Ring",
 		back=gear.da_jse_back,waist="Eschan Stone",legs="Leth. Fuseau +3",feet="Leth. Houseaux +3"}
 
-	-- DA 30, Store TP 22, DT 40
-	sets.engaged.DW = set_combine(sets.engaged, {legs="Leth. Fuseau +3",feet="Leth. Houseaux +3"})
+	-- DA 30, Store TP 31, DT 40
+	sets.engaged.DW = set_combine(sets.engaged, {})
 
 	sets.engaged.DW.Acc = set_combine(sets.engaged.Acc, {})
 
-	-- DT 55 (cap 50), DA 23, Store TP 22
-	sets.engaged.DW.DT = set_combine(sets.engaged.DT, {ear1="Alabaster Earring",ring2="Murky Ring",feet="Leth. Houseaux +3"})
+	-- DT 55 (cap 50), DA 25, Store TP 25
+	sets.engaged.DW.DT = set_combine(sets.engaged.DT, {neck="Asperity Necklace",ear1="Alabaster Earring",ring2="Murky Ring",feet="Leth. Houseaux +3"})
 
 	sets.engaged.DW.Acc.DT = set_combine(sets.engaged.Acc.DT, {})
 end

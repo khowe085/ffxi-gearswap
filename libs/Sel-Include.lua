@@ -158,7 +158,7 @@ function init_include()
 	state.IdleStep				= M(true, 'Idle Step Mode')
 	state.Kiting				= M(false, 'Kiting')
 	state.MaintainAftermath		= M(true, 'Maintain Aftermath')
-	state.MiniQueue				= M(true, 'MiniQueue')
+	state.MiniQueue				= M(false, 'MiniQueue')
 	state.NotifyBuffs			= M(false, 'Notify Buffs')
 	state.ReEquip				= M(false, 'ReEquip Mode')
 	state.RefineWaltz			= M(true, 'RefineWaltz')
@@ -274,6 +274,7 @@ function init_include()
 	check_internal_weapons = false
 	fixed_pos = ''
 	custom_runes = {}
+	can_dual_wield = nil
 
 	-- Buff tracking that buffactive can't detect
 	lastwarcry = ''
@@ -649,19 +650,11 @@ end
 -- Non item-based global settings to check on load.
 function global_on_load()
 	if world.area then
-		if windower.packets.last_outgoing(0x100) and windower.packets.last_incoming(0x0AC) then
-			if windower.packets.last_outgoing(0x100) > windower.packets.last_incoming(0x0AC) then
-				set_dual_wield:schedule(5)
-			else
-				set_dual_wield()
-			end
-		else
-			set_dual_wield:schedule(5)
-		end
-
 		if world.area:contains('Abyssea') or data.areas.proc:contains(world.area) then
 			state.SkipProcWeapons:set('False')
 		end
+		
+		set_dual_wield:schedule(5)
 		
 		if data.areas.cities:contains(world.area) then
 			in_town = true
@@ -1677,38 +1670,77 @@ function get_idle_set(petStatus)
 end
 
 
+local function engaged_base(keys)
+	local set = sets.engaged
+	for _,key in ipairs(keys) do
+		set = set[key]
+		if not set then return nil end
+	end
+
+	local crumbs = {unpack(keys)}
+	if state.CombatWeapon.has_value and set[state.CombatWeapon.value] then
+		set = set[state.CombatWeapon.value]
+		crumbs[#crumbs + 1] = state.CombatWeapon.value
+	end
+
+	return {set = set, keys = crumbs}
+end
+
+-- The sets an engaged set is looked up in, most specific first. A weapon set's own sets fall back to sets.engaged.DW
+-- when it dual wields, then to sets.engaged; any other combat form stays in its own sets.
+local function engaged_bases()
+	local form = state.CombatForm.has_value and sets.engaged[state.CombatForm.value] and state.CombatForm.value
+	local candidates
+	if form and form == state.Weapons.value then
+		candidates = {{form}, {}}
+		if wielding() == 'Dual Wielding' then
+			table.insert(candidates, 2, {'DW'})
+		end
+	elseif form then
+		candidates = {{form}}
+	else
+		candidates = {{}}
+	end
+
+	local bases = {}
+	for _,keys in ipairs(candidates) do
+		bases[#bases + 1] = engaged_base(keys)
+	end
+	return bases
+end
+
+-- The offense mode outranks the hybrid mode, and a closer match to the modes outranks a more specific base.
+local function select_engaged_set()
+	local offense, hybrid = state.OffenseMode.current, state.HybridMode.current
+	local bases = engaged_bases()
+	for _,modes in ipairs({{offense, hybrid}, {offense}, {hybrid}, {}}) do
+		for _,base in ipairs(bases) do
+			local set = base.set
+			for _,mode in ipairs(modes) do
+				set = set and set[mode]
+			end
+			if set then
+				for _,key in ipairs(base.keys) do mote_vars.set_breadcrumbs:append(key) end
+				for _,mode in ipairs(modes) do mote_vars.set_breadcrumbs:append(mode) end
+				return set
+			end
+		end
+	end
+end
+
 -- Returns the appropriate melee set based on current state values.
 -- Set construction order (all sets after sets.engaged are optional):
---   sets.engaged[state.CombatForm][state.CombatWeapon][state.OffenseMode][state.DefenseMode][classes.CustomMeleeGroups (any number)]
+--   sets.engaged[state.CombatForm][state.CombatWeapon][state.OffenseMode][state.HybridMode][classes.CustomMeleeGroups (any number)]
+-- A weapon set's engaged set falls back mode by mode to the generic sets, as engaged_bases describes.
 function get_melee_set(petStatus)
-	local meleeSet = sets.engaged
-	
-	if not meleeSet then
+	if not sets.engaged then
 		return {}
 	end
-	
+
 	mote_vars.set_breadcrumbs:append('sets')
 	mote_vars.set_breadcrumbs:append('engaged')
 
-	if state.CombatForm.has_value and meleeSet[state.CombatForm.value] then
-		meleeSet = meleeSet[state.CombatForm.value]
-		mote_vars.set_breadcrumbs:append(state.CombatForm.value)
-	end
-
-	if state.CombatWeapon.has_value and meleeSet[state.CombatWeapon.value] then
-		meleeSet = meleeSet[state.CombatWeapon.value]
-		mote_vars.set_breadcrumbs:append(state.CombatWeapon.value)
-	end
-
-	if meleeSet[state.OffenseMode.current] then
-		meleeSet = meleeSet[state.OffenseMode.current]
-		mote_vars.set_breadcrumbs:append(state.OffenseMode.current)
-	end
-
-	if meleeSet[state.HybridMode.current] then
-		meleeSet = meleeSet[state.HybridMode.current]
-		mote_vars.set_breadcrumbs:append(state.HybridMode.current)
-	end
+	local meleeSet = select_engaged_set()
 
 	for _,group in ipairs(classes.CustomMeleeGroups) do
 		if meleeSet[group] then
@@ -2265,6 +2297,7 @@ end
 
 -- Called when the player's subjob changes.
 function sub_job_change(newSubjob, oldSubjob)
+	can_dual_wield = nil
 	set_dual_wield:schedule(5)
 	if user_setup then
 		user_setup()

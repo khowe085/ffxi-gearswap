@@ -33,13 +33,15 @@ food_lists = {
 state.AutoFoodMode = M{['description'] = 'Auto Food Mode','Off','Attack','Oden'}
 trust_lists = {
 	Default = {'Yoran-Oran (UC)','Koru-Moru','Qultada','Ulmia','Joachim'},
+	Tanks1 = {'Yoran-Oran (UC)','Valaineral','Qultada','Ulmia','Joachim'},
+	Tanks2 = {'Yoran-Oran (UC)','Valaineral','Koru-Moru','Ulmia','Qultada'},
 	Limbus = {'Yoran-Oran (UC)','Qultada','Ulmia'},
-	Totems = {'Brygid','Saukura','StarSibyl','Moogle'},
+	Totems = {'Brygid','Sakura','Star Sibyl','Moogle','Yoran-Oran (UC)'},
 	Oddy1 = {'Valaineral','Kupipi','Koru-Moru','Brygid','Joachim'},
 	Oddy2 = {'Rughadjeen','Mihli Aliapoh','Ferreous Coffin', 'King of Hearts','Ulmia'	},
 	Oddy3 = {'August','Cherukiki','Arciela II', 'Qultada','Moogle'},
 }
-state.AutoTrustMode = M{['description'] = 'Auto Trust Mode','Off','Default','Limbus','Totems','Oddy1','Oddy2','Oddy3'}
+state.AutoTrustMode = M{['description'] = 'Auto Trust Mode','Off','Default','Tanks1','Limbus','Totems','Oddy1','Oddy2','Oddy3'}
 
 
 send_command('bind f6 gs c cycle AutoTrustMode') --Cycles through Off and the trust_lists entries, summoning that list's trusts automatically.
@@ -164,6 +166,11 @@ function user_precast(spell, spellMap, eventArgs)
 end
 
 function user_aftercast(spell, spellMap, eventArgs)
+	--The server refuses an ability for a moment after an engage, a weapon skill or another ability, and an ability
+	--the tick sends would go again within a second, over and over until one got through. Two seconds between tries.
+	if spell.interrupted and (spell.prefix == '/jobability' or spell.prefix == '/pet') then
+		add_tick_delay(2)
+	end
 	if spell.type == 'WeaponSkill' then
 		ws_buff_lock = 0
 		ws_buff_refire = nil
@@ -178,21 +185,24 @@ local function sel_locks_weapons()
 	return state.Weapons.value ~= 'None' and sets.weapons[state.Weapons.value] and not state.UnlockWeapons.value
 end
 
+local function engaged_weapons()
+	if state.Weapons.value ~= 'None' and sets.weapons[state.Weapons.value] then
+		return sets.weapons[state.Weapons.value]
+	end
+	--Weapons None names no pair, so hold what's in hand. An empty slot isn't held, or nothing could fill it.
+	local held = {}
+	for _, slot in ipairs({'main', 'sub'}) do
+		if player.equipment[slot] and player.equipment[slot] ~= 'empty' then held[slot] = player.equipment[slot] end
+	end
+	return held
+end
+
+--gs test engaged gets the hold through test_set_locks instead, so the test leaves none behind.
 local function hold_engaged_weapons(status)
-	if sel_locks_weapons() then return end
+	if sel_locks_weapons() or gearswap.test_running then return end
 
 	if (status or player.status) == 'Engaged' then
-		local held
-		if state.Weapons.value ~= 'None' and sets.weapons[state.Weapons.value] then
-			held = sets.weapons[state.Weapons.value]
-		else
-			--Weapons None names no pair, so hold what's in hand. An empty slot isn't held, or nothing could fill it.
-			held = {}
-			for _, slot in ipairs({'main', 'sub'}) do
-				if player.equipment[slot] and player.equipment[slot] ~= 'empty' then held[slot] = player.equipment[slot] end
-			end
-		end
-		internal_disable_set(held, "Weapons")
+		internal_disable_set(engaged_weapons(), "Weapons")
 	elseif disabled_sets["Weapons"] then
 		--Not internal_enable_set(), which would flag Sel to call equip_weaponset() again after every action.
 		disabled_sets["Weapons"] = nil
@@ -206,11 +216,12 @@ function equip_weaponset()
 	hold_engaged_weapons()
 end
 --The job files' check_arts (Composure, Light Arts and the like) also fires under AutoBuffMode and gs c buffup,
---so AutoArts alone doesn't stop it. Off means never.
+--so AutoArts alone doesn't stop it. Off means never. Under Amnesia the ability would be refused, and the tick would
+--try it again and again in place of the spells after it.
 if check_arts then
 	local job_check_arts = check_arts
 	function check_arts()
-		if not state.AutoArts.value then return false end
+		if not state.AutoArts.value or silent_check_amnesia() then return false end
 		return job_check_arts()
 	end
 end
@@ -706,6 +717,17 @@ function user_zone_change(new_id, old_id)
 	if state.AutoXP.value then autoxp_turn_off('zoned.') end
 end
 
+--Sel wears the idle set when engaged with no target in melee range. gs test engaged has none, so a test gets the
+--melee set wherever the target is.
+local sel_equip_gear_by_status = equip_gear_by_status
+function equip_gear_by_status(playerStatus, petStatus)
+	if gearswap.test_running and playerStatus == 'Engaged' and player.hp > 0 then
+		equip(get_melee_set(petStatus))
+		return
+	end
+	sel_equip_gear_by_status(playerStatus, petStatus)
+end
+
 --Auto WS, as on the rahvin branch: the mode offers OFF plus one option per AutoWS_List entry for the
 --current weapon set, labeled with the weaponskill and its TP, as 'Savage Blade 1000'. A gear file sets:
 --	AutoWS_List = {
@@ -1007,6 +1029,8 @@ local function wrap_job_check_buff()
 	if not job_check_buff or job_check_buff_wrapped == job_check_buff then return end
 	local sel_job_check_buff = job_check_buff
 	job_check_buff = function(...)
+		--Every job's job_check_buff uses abilities only, which Amnesia refuses.
+		if silent_check_amnesia() then return false end
 		if not state.AutoWSBuff.value or not ws_buff_list or (player.main_job == 'WAR' and state.AutoBuffMode.value ~= 'Off') then
 			return sel_job_check_buff(...)
 		end
@@ -1024,17 +1048,60 @@ local function wrap_job_check_buff()
 	job_check_buff_wrapped = job_check_buff
 end
 
---Sel's AutoBuffMode buffing with two more checks: enough MP for the spell, and, for a BLU spell that needs
---Unbridled Learning, that it's ready, so a cast isn't tried that can only fail.
+--A refused action sets no next_cast, and with latency at .5 add_tick_delay() adds nothing, so a tick that sent the
+--ability would send it again the next frame, every frame, until the game stalls. Two seconds between tries instead.
+local sel_check_amnesia = check_amnesia
+function check_amnesia(spell, spellMap, eventArgs)
+	if not sel_check_amnesia(spell, spellMap, eventArgs) then return false end
+	add_tick_delay(2)
+	return true
+end
+
+--Yalms a range-12 spell, as every enemy spell a buff list holds, reaches past the monster's own size.
+local enemy_spell_reach = 20.4
+
+local function claimed_by_alliance(mob)
+	if mob.claim_id == 0 then return false end
+	for _, member in pairs(windower.ffxi.get_party()) do
+		if type(member) == 'table' and member.mob and member.mob.id == mob.claim_id then return true end
+	end
+	return false
+end
+
+--Where a buff list spell goes: <me> for one the player can take, or <t> for one only an enemy can take (as
+--Absorb-STR), and then only with a living monster targeted that the alliance has claimed (so nothing is pulled)
+--and that is in reach. nil when it has nowhere to go.
+local function buff_spell_target(spell_id)
+	local targets = res.spells[spell_id].targets
+	if targets:contains('Self') then return '<me>' end
+	if not targets:contains('Enemy') then return end
+
+	local target = windower.ffxi.get_mob_by_target('t')
+	if not (target and target.spawn_type == 16 and target.hpp > 0 and claimed_by_alliance(target)) then return end
+	--Windower's mob distance is squared.
+	if math.sqrt(target.distance) > enemy_spell_reach + target.model_size then return end
+	return '<t>'
+end
+
+--os.clock() time until which AutoBuffMode casts nothing, so a buff can't land in the middle of a skillchain: 8
+--seconds on from each weapon skill or skillchain that lands on a monster the alliance has claimed.
+local skillchain_window_until = nil
+local skillchain_window_length = 8
+
+--Sel's AutoBuffMode buffing with four more checks: enough MP for the spell, and, for a BLU spell that needs
+--Unbridled Learning, that it's ready, so a cast isn't tried that can only fail; a spell only an enemy can
+--take goes at the monster targeted, not at the player; and nothing is cast while a skillchain window is open.
 function check_buff()
+	if skillchain_window_until and os.clock() < skillchain_window_until then return false end
 	if state.AutoBuffMode.value ~= 'Off' and not in_town then
 		local spell_recasts = windower.ffxi.get_spell_recasts()
 		local buff_list = buff_spell_lists[state.AutoBuffMode.value]
 
 		for i in pairs(buff_list) do
 			local buff_spell = buff_list[i]
+			local target = buff_spell_target(buff_spell.SpellID)
 
-			if not buffactive[buff_spell.Buff]
+			if target and not buffactive[buff_spell.Buff]
 				and (buff_spell.When == 'Always'
 					or (buff_spell.When == 'Combat' and in_combat)
 					or (buff_spell.When == 'Engaged' and player.status == 'Engaged')
@@ -1044,7 +1111,7 @@ function check_buff()
 				and silent_can_cast(buff_spell.Name)
 				and actual_cost(buff_spell.SpellID) <= player.mp
 				and not (unbridled_spells and unbridled_ready and unbridled_spells:contains(buff_spell.Name) and not unbridled_ready()) then
-				windower.chat.input('/ma "'..buff_spell.Name..'" <me>')
+				windower.chat.input('/ma "'..buff_spell.Name..'" '..target)
 				add_tick_delay()
 				return true
 			end
@@ -1294,8 +1361,12 @@ local function holds_set(parent, set, seen)
 	return false
 end
 
+--gs test engaged passes no set, and adds the weapons the engaged hold would keep in hand.
 function test_set_locks(set)
-	if holds_set(sets.weapons, set, {}) then return {} end
+	if set and holds_set(sets.weapons, set, {}) then return {} end
+	if gearswap.test_running and not sel_locks_weapons() then
+		return set_combine(internal_disable, engaged_weapons())
+	end
 	return internal_disable
 end
 
@@ -1339,6 +1410,13 @@ windower.raw_register_event('action', function(act)
 	if not action then return end
 
 	local chain = skillchain_by_message[action.add_effect_message]
+	if act.category == 3 and act.param ~= 0 then
+		local mob = windower.ffxi.get_mob_by_id(target.id)
+		if mob and mob.spawn_type == 16 and claimed_by_alliance(mob) then
+			skillchain_window_until = os.clock() + skillchain_window_length
+		end
+	end
+
 	if chain then
 		local mob = windower.ffxi.get_mob_by_id(target.id)
 		if mob and mob.spawn_type == 16 and math.sqrt(mob.distance) < 21 then
