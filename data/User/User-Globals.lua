@@ -242,7 +242,7 @@ end
 --Engaged, it goes through Debuffs on a monster within PullRange, each once: the first on the list that's ready goes next,
 --so one on recast or short of MP holds up none of the rest. One resisted counts as used. One interrupted or refused goes
 --again at least 3 seconds later, behind any not tried yet. Pull counts as used on the monster it pulled. Buffs go first,
---and Auto WS waits for a debuff that's ready.
+--and Auto WS waits for a debuff that's ready, except for a skillchain's later steps, which the debuffs wait for.
 --A Pull list uses the first one that's ready. A Heal list uses the first one the character can cast and waits on its
 --recast or MP, as Heal = {'Drain III', 'Drain II'} does for a dark knight who has unlocked Drain III. Heal goes on
 --yourself, or at the monster you're fighting when it can't go on yourself, as Drain can't, ahead of buffs, debuffs and
@@ -551,12 +551,15 @@ local function autoxp_heal_first()
 	if heal and not autoxp_wait_reason(heal) and (autoxp_on_me(heal) or autoxp_fought_monster()) then return heal end
 end
 
+--Set in the Auto WS section below: whether a skillchain step is due, which goes ahead of the debuffs.
+local autows_chain_due
+
 --The debuff to use next: of those that can go now, the first on the list not tried yet, then the one refused longest ago.
 --Sel's tick can stand still past a refused spell's 3 seconds, so going by the list alone would only ever try that spell.
 --debuff_at holds when each can go again on the monster being fought: never, once used.
 local function autoxp_next_debuff()
 	local mob = autoxp_running() and autoxp_fought_monster()
-	if not mob then return end
+	if not mob or autows_chain_due() then return end
 	if mob.id ~= autoxp.debuff_id then autoxp.debuff_id, autoxp.debuff_at = mob.id, {} end
 	local now, next_debuff, next_at = os.clock(), nil, math.huge
 	for _, debuff in ipairs(autoxp.debuffs) do
@@ -706,17 +709,31 @@ end
 --Auto WS, as on the rahvin branch: the mode offers OFF plus one option per AutoWS_List entry for the
 --current weapon set, labeled with the weaponskill and its TP, as 'Savage Blade 1000'. A gear file sets:
 --	AutoWS_List = {
---		Naegling = {{'Savage Blade', 1000}, {'Savage Blade', 1750}},
+--		Naegling = {{'Savage Blade', 1000}, {'Savage Blade', 1750}, {{'Red Lotus Blade', 'Flat Blade', 'Savage Blade'}, 1000}},
 --		Almace   = {{'Chant du Cygne', 'AM3'}},
 --	}
 --'AM2' or 'AM3' in place of the TP builds that Aftermath level at 2000 or 3000 TP, then uses the
 --weaponskill at 1000 while that level, or a higher one, is up. It fires on TP change, only while engaged,
 --at <t>, and waits two seconds after a send before sending another. Changing weapon set sets it back to OFF,
 --or, with Auto XP on, to Auto XP's WS choice when the new set has it.
+--A list of weaponskills is a skillchain, labeled 'Red Lotus Blade > Flat Blade > Savage Blade 1000', whose TP is the
+--opener's. Once a skillchain window is open on the target that the next weaponskill on the list would complete, by
+--anyone's weaponskill or trust's move, that one goes at 1000 TP; otherwise the first goes again as the opener. Short
+--of 1000 TP before the last one, Absorb-TP goes first when it can be cast. A step after the opener, and Absorb-TP, go
+--ahead of Auto XP's debuffs.
 --Kept from Sel's own auto-ws: the melee range check and AutoWSRestore.
 local autows_weapon, autows_list_built
 local autows_choices = {}
 local autows_next = 0
+
+local function autows_label(choice)
+	if type(choice[1]) ~= 'table' then return tostring(choice[1])..' '..tostring(choice[2]) end
+	if #choice[1] == 0 then return end
+	for _, name in ipairs(choice[1]) do
+		if type(name) ~= 'string' then return end
+	end
+	return table.concat(choice[1], ' > ')..' '..tostring(choice[2])
+end
 
 --Returns true when it rebuilt, which also sets the mode back to OFF.
 local function autows_sync()
@@ -728,8 +745,8 @@ local function autows_sync()
 	autows_choices = {}
 	local labels = {'OFF'}
 	for _, choice in ipairs(list and list[autows_weapon] or {}) do
-		if type(choice) == 'table' and choice[1] and choice[2] then
-			local label = tostring(choice[1])..' '..tostring(choice[2])
+		local label = type(choice) == 'table' and choice[1] and choice[2] and autows_label(choice)
+		if label then
 			if not autows_choices[label] then
 				labels[#labels + 1] = label
 				autows_choices[label] = choice
@@ -781,18 +798,150 @@ local function autows_pick(choice, tp, in_melee_range)
 	if threshold and tp >= threshold then return ws_name end
 end
 
-windower.raw_register_event('tp change', function(new_tp)
+--Skillchains as Windower's Skillchains addon (Ivaar) charts them: for the property on the monster, each property that
+--chains with it, and the skillchain that makes with its level.
+local autows_chart = {
+	Light         = {Light = {'Light', 4}},
+	Darkness      = {Darkness = {'Darkness', 4}},
+	Gravitation   = {Distortion = {'Darkness', 3}, Fragmentation = {'Fragmentation', 2}},
+	Fragmentation = {Fusion = {'Light', 3}, Distortion = {'Distortion', 2}},
+	Distortion    = {Gravitation = {'Darkness', 3}, Fusion = {'Fusion', 2}},
+	Fusion        = {Fragmentation = {'Light', 3}, Gravitation = {'Gravitation', 2}},
+	Compression   = {Transfixion = {'Transfixion', 1}, Detonation = {'Detonation', 1}},
+	Liquefaction  = {Impaction = {'Fusion', 2}, Scission = {'Scission', 1}},
+	Induration    = {Reverberation = {'Fragmentation', 2}, Compression = {'Compression', 1}, Impaction = {'Impaction', 1}},
+	Reverberation = {Induration = {'Induration', 1}, Impaction = {'Impaction', 1}},
+	Transfixion   = {Scission = {'Distortion', 2}, Reverberation = {'Reverberation', 1}, Compression = {'Compression', 1}},
+	Scission      = {Liquefaction = {'Liquefaction', 1}, Reverberation = {'Reverberation', 1}, Detonation = {'Detonation', 1}},
+	Detonation    = {Compression = {'Gravitation', 2}, Scission = {'Scission', 1}},
+	Impaction     = {Liquefaction = {'Liquefaction', 1}, Detonation = {'Detonation', 1}},
+}
+
+--The add-effect message of a move that closes a skillchain, by the skillchain: from 288 for the damage, from 385 for
+--the HP a monster that absorbs the element gets back, and 767 on for the level-4 Radiance and Umbra.
+local autows_closings = {[767] = 'Radiance', [768] = 'Umbra', [769] = 'Radiance', [770] = 'Umbra'}
+for i, name in ipairs({'Light', 'Darkness', 'Gravitation', 'Fragmentation', 'Distortion', 'Fusion', 'Compression',
+		'Liquefaction', 'Induration', 'Reverberation', 'Transfixion', 'Scission', 'Detonation', 'Impaction'}) do
+	autows_closings[287 + i], autows_closings[384 + i] = name, name
+end
+
+--The messages of a move's damage, which opens a window.
+local autows_openings = {[110] = true, [185] = true, [187] = true, [317] = true, [802] = true}
+
+--Each monster's skillchain window: the properties on it, its step, and when it opens and closes. As the Skillchains
+--addon times it, a window opens 3 seconds after the move and closes 8 - step seconds after that; a level-4 skillchain,
+--or a sixth step, ends the chain.
+local autows_windows = {}
+
+local function autows_window(target_id)
+	local window = autows_windows[target_id]
+	if window and os.clock() < window.closes then return window end
+	autows_windows[target_id] = nil
+end
+
+local function autows_properties(move)
+	local props = {}
+	for _, key in ipairs({'skillchain_a', 'skillchain_b', 'skillchain_c'}) do
+		if move and move[key] and move[key] ~= '' then props[#props + 1] = move[key] end
+	end
+	return props
+end
+
+--The skillchain that properties make on a window's, with its level, tried in the game's order.
+local function autows_chains(window_props, props)
+	for _, active in ipairs(window_props) do
+		for _, prop in ipairs(props) do
+			local made = autows_chart[active] and autows_chart[active][prop]
+			if made then return made end
+		end
+	end
+end
+
+--The index of the chain's next weaponskill, for the choice it was counted on, and the step whose weaponskill was sent:
+--the chain moves on only once that lands.
+local autows_step, autows_step_label, autows_sent = 1, nil, nil
+
+--Weaponskills and, in category 11, trusts' and monsters' moves.
+windower.raw_register_event('action', function(act)
+	local moves = act.category == 3 and res.weapon_skills or act.category == 11 and res.monster_abilities
+	local target = moves and act.targets[1]
+	local action = target and target.actions[1]
+	if not action then return end
+	local props, before, now = autows_properties(moves[act.param]), autows_window(target.id), os.clock()
+	local closed_into = action.has_add_effect and autows_closings[action.add_effect_message]
+	if closed_into then
+		local step = (before and before.step or 1) + 1
+		local made = before and autows_chains(before.props, props)
+		autows_windows[target.id] = {props = {closed_into}, step = step, opens = now + 3, closes = now + 11 - step,
+			closed = step > 5 or not autows_chart[closed_into] or (made ~= nil and made[2] == 4)}
+	elseif autows_openings[action.message] and #props > 0 then
+		autows_windows[target.id] = {props = props, step = 1, opens = now + 3, closes = now + 10}
+	end
+
+	if autows_sent and act.category == 3 and act.actor_id == player.id and (closed_into or autows_openings[action.message]) then
+		local choice = autows_choices[state.AutoWS.value]
+		local chain = choice and type(choice[1]) == 'table' and choice[1]
+		if chain and moves[act.param] and moves[act.param].en == chain[autows_sent] then
+			autows_step, autows_sent = autows_sent % #chain + 1, nil
+		end
+	end
+end)
+
+--The step that would continue the skillchain on the target, and its window: the next one Auto WS hasn't used, or else
+--the first.
+local function autows_continuation(chain, target)
+	local window = autows_window(target.id)
+	if not window or window.closed then return end
+	for _, step in ipairs({autows_step, 1}) do
+		local ws = chain[step] and res.weapon_skills:with('en', chain[step])
+		if autows_chains(window.props, autows_properties(ws)) then return step, window end
+	end
+end
+
+autows_chain_due = function()
+	local choice = autows_choices[state.AutoWS.value]
+	if not (choice and type(choice[1]) == 'table') then return false end
+	local target = windower.ffxi.get_mob_by_target('t')
+	return target ~= nil and autows_continuation(choice[1], target) ~= nil
+end
+
+local function autows_absorb_ready()
+	local absorb = autoxp_action('Absorb-TP')
+	return absorb and not autoxp_wait_reason(absorb)
+end
+
+--For a chain: 'Absorb-TP', or the index of the step to use now and whether it's the opener.
+local function autows_chain_pick(choice, tp, target)
+	local chain = choice[1]
+	local step, window = autows_continuation(chain, target)
+	if step then
+		if tp < 1000 then
+			if step == #chain and step > 1 and autows_absorb_ready() then return 'Absorb-TP' end
+			return
+		end
+		if os.clock() >= window.opens then return step end
+		return
+	end
+	local threshold = autows_threshold(choice[2])
+	if threshold and tp >= threshold then return 1, true end
+end
+
+local function autows_try(new_tp)
 	if state.AutoWS.value == 'OFF' and not autoxp_running() then return end
 	gearswap.refresh_globals()
 	--Weapons can change without a state change (gs c abyred, WeaponSets).
 	autows_resync()
 	local choice = autows_choices[state.AutoWS.value]
 	if not choice then return end
+	if autows_step_label ~= state.AutoWS.value then
+		autows_step, autows_step_label, autows_sent = 1, state.AutoWS.value, nil
+	end
 
 	local now = os.clock()
 	if now < autows_next or midaction() then return end
-	if autoxp_heal_first() or autoxp_next_debuff() then return end
-	if player.status ~= 'Engaged' or (new_tp or player.tp) < 1000 then return end
+	if autoxp_heal_first() then return end
+	local tp = new_tp or player.tp
+	if player.status ~= 'Engaged' then return end
 	if buffactive['Amnesia'] or buffactive['Sleep'] or buffactive['Stun'] or buffactive['Petrification'] or buffactive['Terror'] or buffactive['Charm'] then return end
 
 	local target = windower.ffxi.get_mob_by_target('t')
@@ -800,12 +949,45 @@ windower.raw_register_event('tp change', function(new_tp)
 	--Windower's mob distance is squared.
 	local distance = math.sqrt(target.distance)
 	if distance > (19.7 + target.model_size) then return end
+	local in_melee_range = distance < (3.2 + target.model_size)
 
-	local ws_name = autows_pick(choice, new_tp or player.tp, distance < (3.2 + target.model_size))
+	local ws_name
+	if type(choice[1]) == 'table' then
+		local chain = choice[1]
+		local step, opening = autows_chain_pick(choice, tp, target)
+		if step == 'Absorb-TP' then
+			autows_next = now + 2
+			windower.chat.input('/ma "Absorb-TP" <t>')
+			return
+		end
+		if not step or (opening and autoxp_next_debuff()) then return end
+		if opening then
+			ws_name = autows_pick({chain[1], choice[2]}, tp, in_melee_range)
+		elseif in_melee_range or data.weaponskills.ranged:contains(chain[step]) then
+			ws_name = chain[step]
+		end
+		if ws_name == chain[step] then autows_sent = step end
+	else
+		if tp < 1000 or autoxp_next_debuff() then return end
+		ws_name = autows_pick(choice, tp, in_melee_range)
+	end
 	if not ws_name then return end
 
 	autows_next = now + 2
 	windower.chat.input('/ws "'..ws_name..'" <t>')
+end
+
+windower.raw_register_event('tp change', function(new_tp)
+	autows_try(new_tp)
+end)
+
+--A window can open while TP stands still, between hits or at 3000, so a chain is also tried twice a second.
+local autows_poll_at = 0
+windower.raw_register_event('prerender', function()
+	if os.clock() < autows_poll_at then return end
+	autows_poll_at = os.clock() + .5
+	local choice = autows_choices[state.AutoWS.value]
+	if choice and type(choice[1]) == 'table' then autows_try() end
 end)
 
 --Sel's tick-driven auto-ws is replaced by the above.
