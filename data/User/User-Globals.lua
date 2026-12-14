@@ -243,8 +243,10 @@ end
 --		Heal = 'Plenilune Embrace',    --A spell or job ability, or a list of them, used at or under HealHPP % HP for
 --		HealHPP = 50,                  --more than HealSeconds.
 --		HealSeconds = 5,
+--		Mana = {'Aspir II', 'Aspir'},  --Spells and job abilities used while engaged at or under ManaMPP % MP.
+--		ManaMPP = 30,
 --	}
---Trusts, Healer, Buffs, WS, Debuffs and Heal can be left out, and one the lists no longer offer is passed over: a trust
+--Trusts, Healer, Buffs, WS, Debuffs, Heal and Mana can be left out, and one the lists no longer offer is passed over: a trust
 --or buff list gone, a WS the weapon set lacks, a Healer off the trust list, a Heal or debuff not set. Turning it off puts
 --AutoTrustMode, AutoBuffMode and AutoWS back.
 --Idle and out of town, it calls the AutoTrustMode list's missing trusts, going on without one on recast or one it
@@ -258,7 +260,8 @@ end
 --recast or MP, as Heal = {'Drain III', 'Drain II'} does for a dark knight who has unlocked Drain III. Heal goes on
 --yourself, or at the monster you're fighting when it can't go on yourself, as Drain can't, ahead of buffs, debuffs and
 --weaponskills whenever it's ready. At or under HealHPP no pull goes out while a Heal that goes on yourself can be cast:
---trusts don't heal you between fights.
+--trusts don't heal you between fights. Engaged at or under ManaMPP, Mana comes next after Heal: the first on its list
+--that can go now, on yourself or at the monster you're fighting, ahead of buffs, debuffs and weaponskills.
 local autoxp = {}
 
 local function autoxp_action(name)
@@ -273,7 +276,7 @@ local function autoxp_action(name)
 	end
 end
 
---Pull and Heal take one name or a list of them.
+--Pull, Heal and Mana take one name or a list of them.
 local function autoxp_names(value)
 	return type(value) == 'table' and value or {value}
 end
@@ -340,7 +343,7 @@ local function autoxp_wait_reason(action)
 	end
 end
 
---Heal and Debuffs can't take 'Ranged'.
+--Heal, Mana and Debuffs can't take 'Ranged'.
 local function autoxp_magic_or_ability(name)
 	return type(name) == 'string' and name ~= 'Ranged' and autoxp_action(name)
 end
@@ -364,6 +367,12 @@ local function autoxp_problem(s)
 		if type(s.HealHPP) ~= 'number' or type(s.HealSeconds) ~= 'number' then return 'Heal needs HealHPP and HealSeconds.' end
 	end
 	if s.Healer ~= nil and type(s.HealerMPP) ~= 'number' then return 'Healer needs HealerMPP.' end
+	if s.Mana ~= nil then
+		for _, name in ipairs(autoxp_names(s.Mana)) do
+			if not autoxp_magic_or_ability(name) then return 'Mana must name a spell or a job ability.' end
+		end
+		if type(s.ManaMPP) ~= 'number' then return 'Mana needs ManaMPP.' end
+	end
 	if s.Debuffs ~= nil then
 		if type(s.Debuffs) ~= 'table' then return 'Debuffs must be a list of spells and job abilities.' end
 		for _, name in ipairs(s.Debuffs) do
@@ -399,10 +408,11 @@ local function autoxp_start()
 		saved = saved,
 		pulls = autoxp_actions(s.Pull),
 		heals = autoxp_actions(s.Heal),
+		manas = autoxp_actions(s.Mana),
 		debuffs = autoxp_actions(s.Debuffs),
 		debuff_at = {},
 		healer_id = type(s.Healer) == 'string' and get_spell_id_by_name(s.Healer) or nil,
-		retry_at = 0, pull_until = 0, dismiss_at = 0, check_at = 0, heal_at = 0, trust_calls = {},
+		retry_at = 0, pull_until = 0, dismiss_at = 0, check_at = 0, heal_at = 0, mana_at = 0, trust_calls = {},
 	}
 	autoxp.healer_name = autoxp.healer_id and res.spells[autoxp.healer_id].party_name
 	autoxp_offer('AutoTrustMode', s.Trusts)
@@ -562,6 +572,15 @@ local function autoxp_heal_first()
 	if heal and not autoxp_wait_reason(heal) and (autoxp_on_me(heal) or autoxp_fought_monster()) then return heal end
 end
 
+--The first of Mana that can go now, while engaged at or under ManaMPP % MP. mana_at spaces out the sends as heal_at does.
+local function autoxp_mana_first()
+	if not (autoxp_running() and player.status == 'Engaged' and player.mpp <= (AutoXP_Settings.ManaMPP or -1)
+		and os.clock() >= autoxp.mana_at) then return end
+	for _, mana in ipairs(autoxp.manas) do
+		if not autoxp_wait_reason(mana) and (autoxp_on_me(mana) or autoxp_fought_monster()) then return mana end
+	end
+end
+
 --Set in the Auto WS section below: whether a skillchain step is due, which goes ahead of the debuffs.
 local autows_chain_due
 
@@ -606,6 +625,14 @@ function user_tick()
 	if heal then
 		windower.chat.input(heal.command..(autoxp_on_me(heal) and ' <me>' or ' <t>'))
 		autoxp.heal_at = os.clock() + 3
+		add_tick_delay()
+		return true
+	end
+
+	local mana = autoxp_mana_first()
+	if mana then
+		windower.chat.input(mana.command..(autoxp_on_me(mana) and ' <me>' or ' <t>'))
+		autoxp.mana_at = os.clock() + 3
 		add_tick_delay()
 		return true
 	end
@@ -961,7 +988,7 @@ local function autows_try(new_tp)
 
 	local now = os.clock()
 	if now < autows_next or midaction() then return end
-	if autoxp_heal_first() then return end
+	if autoxp_heal_first() or autoxp_mana_first() then return end
 	local tp = new_tp or player.tp
 	if player.status ~= 'Engaged' then return end
 	if buffactive['Amnesia'] or buffactive['Sleep'] or buffactive['Stun'] or buffactive['Petrification'] or buffactive['Terror'] or buffactive['Charm'] then return end

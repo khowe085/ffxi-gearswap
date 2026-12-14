@@ -110,6 +110,18 @@ describe('AutoXP', function()
             assert.is_true(has_line(gs:chat(), 'Auto XP: Healer needs HealerMPP.'))
         end)
 
+        it('refuses Mana without ManaMPP, or naming no spell or job ability', function()
+            local gs = boot(settings({Mana = {'Convert'}}))
+            gs:console('gs c toggle AutoXP')
+            assert.is_false(gs.user.state.AutoXP.value)
+            assert.is_true(has_line(gs:chat(), 'Auto XP: Mana needs ManaMPP.'))
+
+            local bad = boot(settings({Mana = {'Convert', 'Ranged'}, ManaMPP = 30}))
+            bad:console('gs c toggle AutoXP')
+            assert.is_false(bad.user.state.AutoXP.value)
+            assert.is_true(has_line(bad:chat(), 'Auto XP: Mana must name a spell or a job ability.'))
+        end)
+
         it('refuses Debuffs that aren\'t a list', function()
             local gs = boot(settings({Debuffs = 'Slow'}))
             gs:console('gs c toggle AutoXP')
@@ -361,6 +373,93 @@ describe('AutoXP', function()
             gs:play(6)
             assert.equal(0, presses_f8(gs))
             assert.same({on_me('Convert')}, gs:action_entries())
+        end)
+    end)
+
+    describe('mana', function()
+        it('uses the first of Mana that can go once engaged at or under ManaMPP, on the character or the monster', function()
+            local gs = boot(settings({Mana = {'Convert'}, ManaMPP = 30}))
+            gs:console('gs c toggle AutoXP')
+            gs:engage()
+            gs.game.player.vitals.mpp = 30
+            gs:play_until_action()
+            assert.same({on_me('Convert')}, gs:action_entries())
+
+            -- Bio stands in for Aspir, which a red mage can't cast: both are aimed at enemies.
+            local enemy = boot(settings({Mana = {'Convert', 'Bio'}, ManaMPP = 30}))
+            enemy.game:start_ability_recast('Convert', 60)
+            enemy:console('gs c toggle AutoXP')
+            enemy:engage()
+            enemy.game.player.vitals.mpp = 30
+            enemy:play_until_action()
+            assert.same({on_toad('Bio')}, enemy:action_entries())
+        end)
+
+        it('leaves MP above ManaMPP alone, and waits for a fight', function()
+            local above = boot(settings({Mana = {'Convert'}, ManaMPP = 30}))
+            above:console('gs c toggle AutoXP')
+            above:engage()
+            above.game.player.vitals.mpp = 31
+            assert.is_nil(above:play_until_action(3))
+
+            local idle = boot(settings({Mana = {'Convert'}, ManaMPP = 30}))
+            idle.game.monster.claim_id = 0x0FFFFFF
+            idle.game.player.vitals.mpp = 20
+            idle:console('gs c toggle AutoXP')
+            idle:play(3)
+            assert.same({}, idle:action_entries())
+        end)
+
+        it('goes ahead of buffs, and behind Heal', function()
+            local buffs = boot(settings({Buffs = 'XP', Mana = {'Convert'}, ManaMPP = 30}))
+            buffs:console('gs c toggle AutoXP')
+            buffs:engage()
+            buffs.game.player.vitals.mpp = 30
+            buffs:play_until_action()
+            assert.same({on_me('Convert')}, buffs:action_entries())
+
+            local heal = boot(settings({Mana = {'Convert'}, ManaMPP = 30}))
+            heal.game:start_ability_recast('Convert', 7)
+            heal:console('gs c toggle AutoXP')
+            heal:engage()
+            heal.game.player.vitals.hpp = 40
+            heal.game.player.vitals.mpp = 30
+            heal:play(0.5)
+            heal:advance(7)
+            heal:play_until_action()
+            assert.same({on_me('Cure IV')}, heal:action_entries())
+        end)
+
+        it('holds Auto WS while one is ready', function()
+            local gs = boot(settings({WS = 'Savage Blade 1000', Mana = {'Convert'}, ManaMPP = 30}))
+            gs:console('gs c set Weapons Naegling')
+            gs:console('gs c toggle AutoXP')
+            gs:engage()
+            gs.game.player.vitals.mpp = 30
+            gs:forget()
+            gs:set_tp(1000)
+            assert.same({}, gs:actions())
+        end)
+
+        it('lets Auto WS go with every Mana entry on recast, or MP above ManaMPP', function()
+            local recast = boot(settings({WS = 'Savage Blade 1000', Mana = {'Convert'}, ManaMPP = 30}))
+            recast.game:start_ability_recast('Convert', 60)
+            recast:console('gs c set Weapons Naegling')
+            recast:console('gs c toggle AutoXP')
+            recast:engage()
+            recast.game.player.vitals.mpp = 30
+            recast:forget()
+            recast:set_tp(1000)
+            assert.same({'Savage Blade'}, recast:actions())
+
+            local above = boot(settings({WS = 'Savage Blade 1000', Mana = {'Convert'}, ManaMPP = 30}))
+            above:console('gs c set Weapons Naegling')
+            above:console('gs c toggle AutoXP')
+            above:engage()
+            above.game.player.vitals.mpp = 31
+            above:forget()
+            above:set_tp(1000)
+            assert.same({'Savage Blade'}, above:actions())
         end)
     end)
 
