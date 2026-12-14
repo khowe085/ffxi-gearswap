@@ -296,7 +296,7 @@ function select_default_macro_book()
 end
 
 AutoWS_List = {
-	['Foenaria'] = { { 'Origin', 1000 }, { 'Origin', 1750 }, { 'Origin', 2750 }, { 'Origin', 'AM2' }, { 'Origin', 'AM3' }, { { 'Origin', 'Entropy', 'Origin' }, 1000 } },
+	['Foenaria'] = { { 'Origin', 1000 }, { 'Origin', 1750 }, { 'Origin', 2750 }, { 'Origin', 'AM2' }, { 'Origin', 'AM3' }, { { 'Origin', 'Origin', 'Origin' }, 1000 } },
 	['Empy'] = { { 'Torcleaver', 1000 }, { 'Torcleaver', 1750 }, { 'Torcleaver', 2750 }, { 'Torcleaver', 'AM2' }, { 'Torcleaver', 'AM3' } },
 	['Montante'] = { { 'Torcleaver', 1000 }, { 'Torcleaver', 1750 }, { 'Torcleaver', 2750 } },
 	['Naegling'] = { { 'Savage Blade', 1000 }, { 'Savage Blade', 1750 }, { 'Savage Blade', 2750 } },
@@ -309,7 +309,7 @@ AutoXP_Settings = {
 	Healer = 'Yoran-Oran (UC)',
 	HealerMPP = 10,
 	Buffs = 'Auto',
-	WS = 'Origin > Entropy > Origin 1000',
+	WS = 'Origin > Origin > Origin 1000',
 	Pull = {'Drain', 'Bio'},
 	PullRange = 20,
 	Debuffs = {},
