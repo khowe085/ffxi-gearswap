@@ -316,6 +316,8 @@ AutoXP_Settings = {
 	Heal = {'Drain III', 'Drain II'},
 	HealHPP = 49,
 	HealSeconds = 0,
+	Mana = {},
+	ManaMPP = 30,
 }
 
 buff_spell_lists = {
@@ -324,7 +326,7 @@ buff_spell_lists = {
 		{Name='Endark II',		Buff='Endark',			SpellID=856,	When='Always'},
 		{Name='Absorb-STR',		Buff='STR Boost',		SpellID=266,	When='Combat'},
 		{Name='Absorb-ACC',		Buff='Accuracy Boost',	SpellID=242,	When='Combat'},
-		{Name='Drain II',		Buff='Max HP Boost',	SpellID=246,	When='Combat'},
+		{Name='Drain III',		Buff='Max HP Boost',	SpellID=880,	When='Combat'},
 	},
 
 	Default = {
