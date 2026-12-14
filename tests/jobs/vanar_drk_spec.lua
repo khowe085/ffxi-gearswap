@@ -1,3 +1,4 @@
+local commy = require('commy')
 local harness = require('harness')
 
 -- Vanar's own dark knight file, data/Vanar/Vanar_Drk_Gear.lua, with Auto Buff Mode off whatever the file starts it
@@ -217,5 +218,21 @@ describe('Vanar\'s DRK drain', function()
         local gs = boot()
         gs:type('/ma "Absorb-STR" <t>')
         assert.same({'Absorb-STR'}, gs:actions())
+    end)
+
+    -- An ability out and not yet answered keeps the chain from starting, so the drain is dropped and nothing goes out.
+    it('has Auto Buff Mode wait half a second to send again a drain dropped while an action is out', function()
+        local gs = boot()
+        gs.user.buff_spell_lists = {Test = {{Name = 'Drain III', Buff = 'Max HP Boost', SpellID = 880, When = 'Combat'}}}
+        gs.user.state.AutoBuffMode:options('Off', 'Test')
+        gs.user.state.Stance:set('None')
+        gs:engage()
+        gs:monster_hits()
+        gs:type('/ja "Nether Void" <me>')
+        gs.user.state.AutoBuffMode:set('Test')
+        local sent = commy.record_input_times(gs, '/ma "Drain III" <t>')
+        gs:play(2)
+        assert.is_true(#sent >= 2)
+        assert.is_true(commy.shortest_gap(sent) >= 0.5)
     end)
 end)

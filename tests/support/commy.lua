@@ -132,6 +132,32 @@ function commy.record_input(gs)
     return lines
 end
 
+-- The game clock at each time the line is typed through windower.chat.input from here on.
+function commy.record_input_times(gs, line)
+    local times = {}
+    local chat = gs.game.windower.chat
+    local input = chat.input
+    chat.input = function(text)
+        if text == line then
+            times[#times + 1] = gs.game.clock
+        end
+        return input(text)
+    end
+    return times
+end
+
+-- The shortest time between two of those, or nil for fewer than two.
+function commy.shortest_gap(times)
+    local shortest
+    for i = 2, #times do
+        local gap = times[i] - times[i - 1]
+        if not shortest or gap < shortest then
+            shortest = gap
+        end
+    end
+    return shortest
+end
+
 -- Runs a console command (a gs c command, or input and a line the player types), lets a moment pass, and returns
 -- what was typed for it and what was said in the chat log.
 function commy.run(gs, command)

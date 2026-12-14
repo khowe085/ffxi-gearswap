@@ -1084,6 +1084,40 @@ function check_amnesia(spell, spellMap, eventArgs)
 	return true
 end
 
+--Any action a filter cancels sets no next_cast either, so the tick would send it again the next frame for as long as
+--the filter cancels it. Half a second between tries, the tick's pace with nothing to do.
+local gearswap_cancel_spell = cancel_spell
+function cancel_spell(...)
+	add_tick_delay(.5)
+	return gearswap_cancel_spell(...)
+end
+
+--Names in the chat log a line sent more than five times in one second, which only an action sent again every frame
+--does: once, until a second passes without it.
+local loop_limit = 5
+local loop_sends, loop_warned = {}, {}
+
+local function loop_watch(text)
+	local now = os.clock()
+	local sends = loop_sends[text] or {}
+	loop_sends[text] = sends
+	while sends[1] and sends[1] <= now - 1 do table.remove(sends, 1) end
+	if #sends == 0 then loop_warned[text] = nil end
+	sends[#sends + 1] = now
+	if #sends > loop_limit and not loop_warned[text] then
+		loop_warned[text] = true
+		add_to_chat(123, 'Loop warning: '..text..' sent '..#sends..' times in one second.')
+	end
+end
+
+--GearSwap shares one windower table among the job files it loads, so the loaded job's environment gets its own, with
+--chat.input wrapped.
+local unwatched_windower, unwatched_chat = windower, windower.chat
+windower = setmetatable({chat = setmetatable({input = function(text, ...)
+	loop_watch(text)
+	return unwatched_chat.input(text, ...)
+end}, {__index = unwatched_chat})}, {__index = unwatched_windower})
+
 --Yalms a range-12 spell, as every enemy spell a buff list holds, reaches past the monster's own size.
 local enemy_spell_reach = 20.4
 
