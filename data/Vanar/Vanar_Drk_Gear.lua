@@ -372,6 +372,7 @@ local function drain_chain_send(chain)
 	add_tick_delay(drain_chain_timeout)
 	local timeout = function()
 		if drain_chain == chain and chain.step_id == step_id then
+			add_to_chat(122, 'Drain chain: no answer to '..ability..' in '..drain_chain_timeout..' seconds, going on without it.')
 			chain.step = chain.step + 1
 			drain_chain_send(chain)
 		end
@@ -401,8 +402,13 @@ function user_job_filter_precast(spell, spellMap, eventArgs)
 	local recasts = windower.ffxi.get_ability_recasts()
 	local abilities = {}
 	for _, ability in ipairs(drain_abilities) do
-		if not buffactive[ability.name] and recasts[ability.recast] == 0 then
+		if not buffactive[ability.name] and (recasts[ability.recast] or math.huge) < latency then
 			abilities[#abilities + 1] = ability.name
+		else
+			--Says why an ability is passed over, to find out why Dark Seal is passed over in game. Take it out, with its
+			--test in tests/jobs/vanar_drk_spec.lua, once that's known.
+			add_to_chat(122, ('Drain chain: passed over %s (recast %s, buff %s).'):format(ability.name,
+				tostring(recasts[ability.recast]), buffactive[ability.name] and 'up' or 'down'))
 		end
 	end
 	if #abilities == 0 then return end

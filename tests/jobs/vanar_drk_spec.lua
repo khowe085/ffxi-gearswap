@@ -31,6 +31,13 @@ local function drain_pressed(gs, name)
     gs:play_until_action(1)
 end
 
+local function said(gs, text)
+    for _, line in ipairs(gs:chat()) do
+        if line == text then return true end
+    end
+    return false
+end
+
 describe('Vanar\'s DRK drain', function()
     it('waits for Nether Void first when it is ready', function()
         local gs = boot()
@@ -51,6 +58,43 @@ describe('Vanar\'s DRK drain', function()
         ability_answered(gs, 'Nether Void')
         ability_answered(gs, 'Dark Seal')
         assert.same({{action = 'Drain III', target = 'Apex Toad'}}, gs:action_entries())
+    end)
+
+    it('uses both abilities for Auto Buff Mode\'s Drain II, in combat', function()
+        local gs = boot()
+        gs.user.buff_spell_lists = {Test = {{Name = 'Drain II', Buff = 'Max HP Boost', SpellID = 246, When = 'Combat'}}}
+        gs.user.state.AutoBuffMode:options('Off', 'Test')
+        gs.user.state.AutoBuffMode:set('Test')
+        gs.user.state.Stance:set('None')
+        gs:engage()
+        gs:monster_hits()
+        gs:traffic()
+        gs:play_until_action(3)
+        assert.same({{action = 'Nether Void', target = 'Vanar'}}, gs:action_entries())
+        ability_answered(gs, 'Nether Void')
+        assert.same({'Dark Seal'}, gs:actions())
+    end)
+
+    it('counts an ability whose recast reads under the latency as ready', function()
+        local gs = boot()
+        gs.game:start_ability_recast('Dark Seal', 0.3)
+        drain_pressed(gs)
+        ability_answered(gs, 'Nether Void')
+        assert.same({'Dark Seal'}, gs:actions())
+    end)
+
+    it('says which ability it passes over, with the recast and the buff it read', function()
+        local gs = boot()
+        gs.game:start_ability_recast('Dark Seal', 120)
+        drain_pressed(gs)
+        assert.is_true(said(gs, 'Drain chain: passed over Dark Seal (recast 120, buff down).'))
+    end)
+
+    it('says so when an ability gets no answer, and goes on without it', function()
+        local gs = boot()
+        drain_pressed(gs)
+        gs:play(5.5)
+        assert.is_true(said(gs, 'Drain chain: no answer to Nether Void in 5 seconds, going on without it.'))
     end)
 
     it('goes out once both are answered even when the server refused them, without starting over', function()
