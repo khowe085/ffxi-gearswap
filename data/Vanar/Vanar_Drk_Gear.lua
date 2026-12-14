@@ -333,8 +333,9 @@ buff_spell_lists = {
 	},
 }
 
---Drains wait for Nether Void, then Dark Seal, each used first when it is ready and its buff is down; one on
---recast is passed over, and with neither to use the drain goes out at once.
+--Drains wait for Nether Void, then Dark Seal, used first when both are ready; one whose buff is up, or that the
+--character doesn't have, is left out. With either still on recast the drain goes out at once and both wait for a later
+--drain, which keeps their recasts in step.
 local drain_spells = S{'Drain','Drain II','Drain III'}
 local drain_abilities = {
 	{name='Nether Void', recast=91},
@@ -402,13 +403,10 @@ function user_job_filter_precast(spell, spellMap, eventArgs)
 	local recasts = windower.ffxi.get_ability_recasts()
 	local abilities = {}
 	for _, ability in ipairs(drain_abilities) do
-		if not buffactive[ability.name] and (recasts[ability.recast] or math.huge) < latency then
+		local recast = recasts[ability.recast]
+		if recast and not buffactive[ability.name] then
+			if recast >= latency then return end
 			abilities[#abilities + 1] = ability.name
-		else
-			--Says why an ability is passed over, to find out why Dark Seal is passed over in game. Take it out, with its
-			--test in tests/jobs/vanar_drk_spec.lua, once that's known.
-			add_to_chat(122, ('Drain chain: passed over %s (recast %s, buff %s).'):format(ability.name,
-				tostring(recasts[ability.recast]), buffactive[ability.name] and 'up' or 'down'))
 		end
 	end
 	if #abilities == 0 then return end
