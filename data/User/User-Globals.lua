@@ -1044,6 +1044,20 @@ function check_ws()
 	return false
 end
 
+--Calls fn with the ability recasts whose ids are keys of ids reading as running, for the length of the call.
+local function with_recasts_running(ids, fn, ...)
+	local get_ability_recasts = windower.ffxi.get_ability_recasts
+	windower.ffxi.get_ability_recasts = function()
+		local recasts = get_ability_recasts()
+		for id in pairs(ids) do recasts[id] = 9999 end
+		return recasts
+	end
+	local ok, result = pcall(fn, ...)
+	windower.ffxi.get_ability_recasts = get_ability_recasts
+	if not ok then error(result, 0) end
+	return result
+end
+
 --While Auto WS Buff handles them, a job's tick buffing (job_check_buff under AutoBuffMode) must not use the
 --same abilities on its own, since in_combat lingers after a fight and they'd go off nowhere near a weaponskill.
 --The job's tick reads ability recasts to decide, so for the length of its call those four read as on recast
@@ -1061,18 +1075,56 @@ local function wrap_job_check_buff()
 		if not state.AutoWSBuff.value or not ws_buff_list or (player.main_job == 'WAR' and state.AutoBuffMode.value ~= 'Off') then
 			return sel_job_check_buff(...)
 		end
-		local get_ability_recasts = windower.ffxi.get_ability_recasts
-		windower.ffxi.get_ability_recasts = function()
-			local recasts = get_ability_recasts()
-			for id in pairs(ws_buff_recast_ids) do recasts[id] = 9999 end
-			return recasts
-		end
-		local ok, result = pcall(sel_job_check_buff, ...)
-		windower.ffxi.get_ability_recasts = get_ability_recasts
-		if not ok then error(result, 0) end
-		return result
+		return with_recasts_running(ws_buff_recast_ids, sel_job_check_buff, ...)
 	end
 	job_check_buff_wrapped = job_check_buff
+end
+
+--The recast ids of the job abilities fn types through windower.chat.input while it runs.
+local function abilities_typed(fn, ...)
+	local recast_ids = {}
+	local chat = windower.chat
+	local input = chat.input
+	chat.input = function(text, ...)
+		local id = get_ability_id_by_name(text:match('^/ja "(.-)"') or '')
+		if id then recast_ids[res.job_abilities[id].recast_id] = true end
+		return input(text, ...)
+	end
+	local ok, err = pcall(fn, ...)
+	chat.input = input
+	if not ok then error(err, 0) end
+	return recast_ids
+end
+
+--A job file holds a weapon skill for an ability (Sekkanoki, Warcry, a step) and sends it again a second later, which
+--it would hold the same way while that ability hadn't taken: every press and every Auto WS try would start a loop that
+--runs until a reload. Sent again within 3 seconds of its last hold, a weapon skill is held only for an ability not yet
+--tried on it, the ones tried reading as on recast while the job file decides. Pressed again within 0.9 seconds of a
+--hold, before the job file's own second send, it is dropped.
+local ws_holds = {}
+local job_precast_wrapped
+
+local function wrap_job_precast()
+	if not job_precast or job_precast_wrapped == job_precast then return end
+	local job_file_precast = job_precast
+	job_precast = function(spell, spellMap, eventArgs)
+		if spell.type ~= 'WeaponSkill' or spell.test then return job_file_precast(spell, spellMap, eventArgs) end
+		local hold = ws_holds[spell.english]
+		local since_hold = hold and os.clock() - hold.at
+		if since_hold and since_hold < .9 then
+			eventArgs.cancel = true
+			return
+		end
+		local tried = since_hold and since_hold < 3 and hold.tried or {}
+		local used = abilities_typed(with_recasts_running, tried, job_file_precast, spell, spellMap, eventArgs)
+		if eventArgs.cancel and next(used) then
+			for id in pairs(used) do tried[id] = true end
+			ws_holds[spell.english] = {tried = tried, at = os.clock()}
+		else
+			ws_holds[spell.english] = nil
+		end
+	end
+	job_precast_wrapped = job_precast
 end
 
 --A refused action sets no next_cast, and with latency at .5 add_tick_delay() adds nothing, so a tick that sent the
@@ -1274,6 +1326,7 @@ end
 function extra_user_setup()
 	autows_resync()
 	wrap_job_check_buff()
+	wrap_job_precast()
 	queue_after_job_change()
 end
 

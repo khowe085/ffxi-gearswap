@@ -1,3 +1,4 @@
+local commy = require('commy')
 local jobby = require('jobby')
 local user_globals = require('user_globals')
 
@@ -166,6 +167,88 @@ describe('DRK\'s weapon skill under Auto Buff Mode with Samurai as the sub job',
         gs = buffing()
         gs:type('/ws "Entropy" <t>')
         assert.same({'Consume Mana'}, gs:actions())
+    end)
+end)
+
+describe('DRK\'s weapon skill sent again after Samurai\'s abilities', function()
+    local gs
+    before_each(function()
+        gs = boot({tp = 2500, sub_job = 'SAM', wearing = great_sword})
+        gs:console('gs c set AutoBuffMode Auto')
+    end)
+
+    -- The server answers the last ability sent and starts its recast.
+    local function takes(name)
+        gs:finish_action()
+        gs.game:start_ability_recast(name, 60)
+    end
+
+    it('is held for Meditate after a Sekkanoki that took, then goes out after a Meditate that took', function()
+        gs:type('/ws "Torcleaver" <t>')
+        assert.same({'Sekkanoki'}, gs:actions())
+        takes('Sekkanoki')
+        gs:advance(1.15)
+        assert.same({'Meditate'}, gs:actions())
+        takes('Meditate')
+        gs:advance(1.15)
+        assert.same({'Torcleaver'}, gs:actions())
+    end)
+
+    it('is held for Meditate after a Sekkanoki that never took, then goes out after a Meditate that never took', function()
+        gs:type('/ws "Torcleaver" <t>')
+        assert.same({'Sekkanoki'}, gs:actions())
+        gs:advance(1.15)
+        assert.same({'Meditate'}, gs:actions())
+        gs:advance(1.15)
+        assert.same({'Torcleaver'}, gs:actions())
+    end)
+
+    it('goes out after Consume Mana, Sekkanoki and Meditate for Entropy, though none of them took', function()
+        gs = boot({tp = 2500, sub_job = 'SAM'})
+        gs:console('gs c set AutoBuffMode Auto')
+        gs:type('/ws "Entropy" <t>')
+        assert.same({'Consume Mana'}, gs:actions())
+        gs:advance(1.15)
+        assert.same({'Sekkanoki'}, gs:actions())
+        gs:advance(1.15)
+        assert.same({'Meditate'}, gs:actions())
+        gs:advance(1.15)
+        assert.same({'Entropy'}, gs:actions())
+    end)
+
+    it('drops it pressed again within 0.9 seconds of a hold, and is held for Meditate when sent again', function()
+        gs:type('/ws "Torcleaver" <t>')
+        assert.same({'Sekkanoki'}, gs:actions())
+        gs:advance(0.3)
+        gs:type('/ws "Torcleaver" <t>')
+        assert.same({}, gs:actions())
+        gs:advance(0.85)
+        assert.same({'Meditate'}, gs:actions())
+    end)
+
+    it('stops being sent again, pressed every 2 seconds as Auto WS does, while neither ability takes', function()
+        for _ = 1, 3 do
+            gs:type('/ws "Torcleaver" <t>')
+            gs:advance(2)
+        end
+        gs:advance(3)
+        local sent_again = commy.record_input_times(gs, '/ws "Torcleaver" <t>')
+        gs:advance(10)
+        assert.same({}, sent_again)
+    end)
+
+    it('is held for Sekkanoki again when pressed over 3 seconds after its last hold', function()
+        gs:type('/ws "Torcleaver" <t>')
+        gs:advance(1.15)
+        gs:actions()
+        -- Under 1000 TP, User-Globals.lua's filter refuses the second send before the job file sees it, so the hold
+        -- lapses unused.
+        gs:set_tp(900)
+        gs:advance(1.15)
+        gs:advance(3)
+        gs:set_tp(2500)
+        gs:type('/ws "Torcleaver" <t>')
+        assert.same({'Sekkanoki'}, gs:actions())
     end)
 end)
 
