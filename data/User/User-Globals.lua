@@ -14,6 +14,7 @@ state.NotifyBuffs	  		= M(false, 'Notify Buffs') 	 --Set this to true if you wan
 state.TreasureMode:set('Tag') --Sel-TreasureHunter only defaults THF to Tag; this makes every job start in Tag.
 state.AutoWSBuff			= M(true, 'Auto WS Buff') --Set this to false if you don't want a ready WAR/DRK buff used before each weaponskill. Toggle: gs c toggle AutoWSBuff
 state.AutoWS				= M{['description']='Auto WS', 'OFF'} --Options are rebuilt from AutoWS_List for the current weapon set; don't call :options() on it.
+state.AutoXP				= M(false, 'Auto XP') --Pulls and fights nearby monsters by itself, from the gear file's AutoXP_Settings. Toggle: gs c toggle AutoXP
 
 --[[Binds you may want to change.
 	Bind special characters.
@@ -229,6 +230,520 @@ function user_status_change(newStatus, oldStatus, eventArgs)
 	hold_engaged_weapons(newStatus)
 end
 
+--Auto XP: gs c toggle AutoXP pulls and fights nearby monsters by itself, from the gear file's AutoXP_Settings:
+--	AutoXP_Settings = {
+--		Trusts = 'Default',            --The trust_lists entry AutoTrustMode is set to.
+--		Healer = 'Yoran-Oran (UC)',    --One of those trusts. Between pulls, under HealerMPP % MP, it's dismissed and called again.
+--		HealerMPP = 10,
+--		Buffs = 'Tizona',              --The AutoBuffMode option to set.
+--		WS = 'Expiacion 1000',         --The AutoWS choice to set, set again after a change to a weapon set that has it.
+--		Pull = 'Glutinous Dart',       --A spell or job ability used on the monster, or 'Ranged', or a list of them.
+--		PullRange = 20,                --Yalms.
+--		Debuffs = {'Dia', 'Slow'},     --Spells and job abilities used on the monster you're fighting.
+--		Heal = 'Plenilune Embrace',    --A spell or job ability, or a list of them, used at or under HealHPP % HP for
+--		HealHPP = 50,                  --more than HealSeconds.
+--		HealSeconds = 5,
+--		Mana = {'Aspir II', 'Aspir'},  --Spells and job abilities used while engaged at or under ManaMPP % MP.
+--		ManaMPP = 30,
+--	}
+--Trusts, Healer, Buffs, WS, Debuffs, Heal and Mana can be left out, and one the lists no longer offer is passed over: a trust
+--or buff list gone, a WS the weapon set lacks, a Healer off the trust list, a Heal or debuff not set. Turning it off puts
+--AutoTrustMode, AutoBuffMode and AutoWS back.
+--Idle and out of town, it calls the AutoTrustMode list's missing trusts, going on without one on recast or one it
+--can't call, presses F8 for the nearest monster, uses Pull on it when it's unclaimed and within PullRange, and engages
+--it once it's claimed. A monster already fighting the party is engaged first. It turns itself off on zoning and on death.
+--Engaged, it goes through Debuffs on a monster within PullRange, each once: the first on the list that's ready goes next,
+--so one on recast or short of MP holds up none of the rest. One resisted counts as used. One interrupted or refused goes
+--again at least 3 seconds later, behind any not tried yet. Pull counts as used on the monster it pulled. Buffs go first,
+--and Auto WS waits for a debuff that's ready, except for a skillchain's later steps, which the debuffs wait for.
+--A Pull list uses the first one that's ready. A Heal list uses the first one the character can cast and waits on its
+--recast or MP, as Heal = {'Drain III', 'Drain II'} does for a dark knight who has unlocked Drain III. Heal goes on
+--yourself, or at the monster you're fighting when it can't go on yourself, as Drain can't, ahead of buffs, debuffs and
+--weaponskills whenever it's ready. At or under HealHPP no pull goes out while a Heal that goes on yourself can be cast:
+--trusts don't heal you between fights. Engaged at or under ManaMPP, Mana comes next after Heal: the first on its list
+--that can go now, on yourself or at the monster you're fighting, ahead of buffs, debuffs and weaponskills.
+local autoxp = {}
+
+local function autoxp_action(name)
+	if name == 'Ranged' then return {command = '/ra', name = name} end
+	local spell_id = get_spell_id_by_name(name)
+	if spell_id then return {command = '/ma "'..name..'"', name = name, spell = name, id = spell_id} end
+	local ability_id = get_ability_id_by_name(name)
+	if ability_id then
+		local ability = res.job_abilities[ability_id]
+		return {command = '/ja "'..name..'"', name = name, ability = name, id = ability_id,
+			recast = ability.recast_id, tp = ability.tp_cost or 0}
+	end
+end
+
+--Pull, Heal and Mana take one name or a list of them.
+local function autoxp_names(value)
+	return type(value) == 'table' and value or {value}
+end
+
+local function autoxp_actions(value)
+	local actions = {}
+	for _, name in ipairs(autoxp_names(value)) do
+		actions[#actions + 1] = autoxp_action(name)
+	end
+	return actions
+end
+
+--One that can't go on yourself, as Drain can't, goes at the monster.
+local function autoxp_on_me(action)
+	local entry = action.spell and res.spells[action.id] or action.ability and res.job_abilities[action.id]
+	return entry ~= nil and entry.targets:contains('Self')
+end
+
+--What each kind of ranged weapon fires, by the range_type and ammo_type of Windower's item resources.
+local autoxp_ammo_types = {Bow = 'Arrow', Crossbow = 'Bolt', Gun = 'Bullet', Cannon = 'Shell'}
+
+local function autoxp_throwing(item)
+	return item ~= nil and res.skills[item.skill] ~= nil and res.skills[item.skill].en == 'Throwing'
+end
+
+--A thrown weapon in the range slot (a boomerang) or the ammo slot (shuriken) fires by itself; a bow, crossbow or
+--gun needs its own kind of ammo.
+local function autoxp_can_shoot()
+	local range = res.items:with('en', player.equipment.range)
+	local ammo = res.items:with('en', player.equipment.ammo)
+	if not range then return autoxp_throwing(ammo) end
+	if autoxp_throwing(range) then return true end
+	local wanted = autoxp_ammo_types[range.range_type]
+	return wanted ~= nil and ammo ~= nil and ammo.ammo_type == wanted
+end
+
+local function autoxp_blue_set(job_data, id)
+	return job_data ~= nil and job_data.spells ~= nil and table.contains(job_data.spells, id)
+end
+
+--Blue magic can only be cast while it's set.
+local function autoxp_usable(action)
+	if action.ability then return silent_can_ability(action.ability) end
+	if not action.spell then return autoxp_can_shoot() end
+	if res.spells[action.id].type ~= 'BlueMagic' then return silent_can_cast(action.spell) end
+	return (player.main_job_id == 16 and autoxp_blue_set(windower.ffxi.get_mjob_data(), action.id))
+		or (player.sub_job_id == 16 and autoxp_blue_set(windower.ffxi.get_sjob_data(), action.id))
+end
+
+--Why the action has to wait ('recast' when that's all it waits on), or nil when it can go now.
+local function autoxp_wait_reason(action)
+	if not autoxp_usable(action) then return "can't be used" end
+	if action.spell then
+		if buffactive.silence or buffactive.mute or buffactive.Omerta then return 'silenced' end
+		if actual_cost(action.id) > player.mp then return 'not enough MP' end
+		if windower.ffxi.get_spell_recasts()[action.id] >= spell_latency then return 'recast' end
+	elseif action.ability then
+		if silent_check_amnesia() then return 'abilities are blocked' end
+		if action.tp > player.tp then return 'not enough TP' end
+		--Sel caches an ability as usable until the next zone, but level sync can take it away before then.
+		local recast = windower.ffxi.get_ability_recasts()[action.recast]
+		if not recast then return "can't be used" end
+		if recast >= latency then return 'recast' end
+	end
+end
+
+--Heal, Mana and Debuffs can't take 'Ranged'.
+local function autoxp_magic_or_ability(name)
+	return type(name) == 'string' and name ~= 'Ranged' and autoxp_action(name)
+end
+
+local function autoxp_problem(s)
+	if type(s) ~= 'table' then return 'the gear file has no AutoXP_Settings table.' end
+	local pulls = autoxp_names(s.Pull)
+	if #pulls == 0 then return 'Pull must name a spell, a job ability or Ranged.' end
+	local usable = false
+	for _, name in ipairs(pulls) do
+		local pull = type(name) == 'string' and autoxp_action(name)
+		if not pull then return 'Pull must name a spell, a job ability or Ranged.' end
+		usable = usable or autoxp_usable(pull)
+	end
+	if not usable then return "you can't use "..table.concat(pulls, ' or ')..' now.' end
+	if type(s.PullRange) ~= 'number' then return 'PullRange must be a number of yalms.' end
+	if s.Heal ~= nil then
+		for _, name in ipairs(autoxp_names(s.Heal)) do
+			if not autoxp_magic_or_ability(name) then return 'Heal must name a spell or a job ability.' end
+		end
+		if type(s.HealHPP) ~= 'number' or type(s.HealSeconds) ~= 'number' then return 'Heal needs HealHPP and HealSeconds.' end
+	end
+	if s.Healer ~= nil and type(s.HealerMPP) ~= 'number' then return 'Healer needs HealerMPP.' end
+	if s.Mana ~= nil then
+		for _, name in ipairs(autoxp_names(s.Mana)) do
+			if not autoxp_magic_or_ability(name) then return 'Mana must name a spell or a job ability.' end
+		end
+		if type(s.ManaMPP) ~= 'number' then return 'Mana needs ManaMPP.' end
+	end
+	if s.Debuffs ~= nil then
+		if type(s.Debuffs) ~= 'table' then return 'Debuffs must be a list of spells and job abilities.' end
+		for _, name in ipairs(s.Debuffs) do
+			if not autoxp_magic_or_ability(name) then return 'Debuffs: '..tostring(name)..' is no spell or job ability.' end
+		end
+	end
+end
+
+--Sets the mode to the value only while the mode offers it: the lists behind the modes change, and a value they no
+--longer hold leaves the mode as it is.
+local function autoxp_offer(mode, value)
+	if type(value) == 'string' and state[mode]:contains(value) then state[mode]:set(value) end
+end
+
+local function autoxp_set_ws()
+	autoxp_offer('AutoWS', AutoXP_Settings.WS)
+end
+
+local function autoxp_start()
+	local s = AutoXP_Settings
+	local problem = autoxp_problem(s)
+	if problem then
+		state.AutoXP:set(false)
+		add_to_chat(123, 'Auto XP: '..problem)
+		return
+	end
+
+	local saved = {}
+	for key, mode in pairs({Trusts = 'AutoTrustMode', Buffs = 'AutoBuffMode', WS = 'AutoWS'}) do
+		if s[key] ~= nil then saved[mode] = state[mode].value end
+	end
+	autoxp = {
+		saved = saved,
+		pulls = autoxp_actions(s.Pull),
+		heals = autoxp_actions(s.Heal),
+		manas = autoxp_actions(s.Mana),
+		debuffs = autoxp_actions(s.Debuffs),
+		debuff_at = {},
+		healer_id = type(s.Healer) == 'string' and get_spell_id_by_name(s.Healer) or nil,
+		retry_at = 0, pull_until = 0, dismiss_at = 0, check_at = 0, heal_at = 0, mana_at = 0, trust_calls = {},
+	}
+	autoxp.healer_name = autoxp.healer_id and res.spells[autoxp.healer_id].party_name
+	autoxp_offer('AutoTrustMode', s.Trusts)
+	autoxp_offer('AutoBuffMode', s.Buffs)
+	autoxp_set_ws()
+end
+
+--A mode's options can change while Auto XP is on (AutoWS's with the weapon set); one no longer offered goes back to its first, Off.
+local function autoxp_stop()
+	local saved = autoxp.saved
+	autoxp = {}
+	for name, value in pairs(saved or {}) do
+		if state[name]:contains(value) then state[name]:set(value) else state[name]:reset() end
+	end
+end
+
+--Only autoxp_start, which toggling the mode runs, fills autoxp, so state.AutoXP set any other way does nothing.
+local function autoxp_running()
+	return state.AutoXP.value and autoxp.pulls ~= nil
+end
+
+--While Auto XP runs it calls the trusts itself (user_tick below): Sel's own call goes again on every tick for a trust
+--that can't be called, and nothing after it in the tick would run.
+local sel_check_trust = check_trust
+function check_trust()
+	if autoxp_running() then return false end
+	return sel_check_trust()
+end
+
+local function autoxp_turn_off(reason)
+	state.AutoXP:set(false)
+	autoxp_stop()
+	add_to_chat(122, 'Auto XP is now off: '..reason)
+	if state.DisplayMode.value then update_job_states() end
+end
+
+--Shown once until the next pull, so a wait that lasts doesn't fill the chat log.
+local function autoxp_note(text)
+	if text == autoxp.last_note then return end
+	autoxp.last_note = text
+	add_to_chat(122, 'Auto XP: '..text)
+end
+
+--The first of Heal the character can cast. One on recast or short of MP is waited for, not passed over.
+local function autoxp_heal()
+	for _, heal in ipairs(autoxp.heals) do
+		if autoxp_usable(heal) then return heal end
+	end
+end
+
+--The first on the Pull list that can go now; when none can, why the first that waits on more than its recast does.
+local function autoxp_ready_pull()
+	local why
+	for _, pull in ipairs(autoxp.pulls) do
+		local reason = autoxp_wait_reason(pull)
+		if not reason then return pull end
+		if reason ~= 'recast' and not why then why = pull.name..': '..reason..'.' end
+	end
+	return nil, why
+end
+
+--The first trust of the AutoTrustMode list that's missing and can be called: known, its recast ready and room in
+--the party. One on recast waits for a later break between fights. A call that brings no trust in (it can't be called
+--here, or no more trusts are allowed) starts no recast, so after two the trust is given up on until it's seen in the
+--party again.
+local function autoxp_callable_trust()
+	local list = trust_lists[state.AutoTrustMode.value]
+	if not list then return end
+	local room = not windower.ffxi.get_party().p5
+	local known, recasts = windower.ffxi.get_spells(), windower.ffxi.get_spell_recasts()
+	local callable
+	for _, name in ipairs(list) do
+		local id = get_spell_id_by_name(name)
+		if id and known[id] then
+			local calls = autoxp.trust_calls[name] or 0
+			if have_trust(res.spells[id].party_name) then
+				autoxp.trust_calls[name] = nil
+			elseif room and recasts[id] < spell_latency then
+				if calls == 2 then
+					autoxp.trust_calls[name] = 3
+					add_to_chat(122, "Auto XP: can't call "..name..', going on without it.')
+				elseif calls < 2 and not callable then
+					callable = name
+				end
+			end
+		end
+	end
+	return callable
+end
+
+--Only while the AutoTrustMode list still holds the healer, so it's called again once dismissed.
+local function autoxp_low_healer()
+	if not autoxp.healer_name or not table.contains(trust_lists[state.AutoTrustMode.value] or {}, AutoXP_Settings.Healer) then return end
+	local party = windower.ffxi.get_party()
+	for slot = 1, 5 do
+		local member = party['p'..slot]
+		if member and member.name:lower() == autoxp.healer_name:lower() and member.mpp < AutoXP_Settings.HealerMPP then
+			return member
+		end
+	end
+end
+
+--Windower's mob distance is squared.
+local function autoxp_in_range(mob)
+	return math.sqrt(mob.distance) <= AutoXP_Settings.PullRange
+end
+
+local function autoxp_pullable(mob)
+	return mob ~= nil and mob.spawn_type == 16 and mob.hpp > 0 and mob.claim_id == 0 and autoxp_in_range(mob)
+end
+
+local function autoxp_claimed_by_party(mob)
+	if not (mob and mob.spawn_type == 16 and mob.hpp > 0 and mob.claim_id ~= 0 and autoxp_in_range(mob)) then return false end
+	local party = windower.ffxi.get_party()
+	for slot = 0, 5 do
+		local member = party['p'..slot]
+		if member and member.mob and member.mob.id == mob.claim_id then return true end
+	end
+	return false
+end
+
+--The monster pulled, once claimed, or one already fighting the party.
+local function autoxp_fight_target()
+	local pulled = autoxp.pull_id and windower.ffxi.get_mob_by_id(autoxp.pull_id)
+	if autoxp_claimed_by_party(pulled) then return pulled end
+	local bt = windower.ffxi.get_mob_by_target('bt')
+	if autoxp_claimed_by_party(bt) then return bt end
+end
+
+--The engage packet and the guard Sel's AutoEngageMode use, so the two never engage over each other.
+local function autoxp_engage(mob)
+	engaging = os.clock() + 2
+	--A monster can come back under the same id, so each engage starts its debuffs over.
+	autoxp.debuff_id, autoxp.debuff_at = mob.id, {}
+	if mob.id == autoxp.pull_id then autoxp.debuff_at[autoxp.pull_name] = math.huge end
+	autoxp.pull_id, autoxp.pull_name, autoxp.pull_until, autoxp.targeted_at = nil, nil, 0, nil
+	packets.inject(packets.new('outgoing', 0x1a, {
+		['Target'] = mob.id,
+		['Target Index'] = mob.index,
+		['Category'] = 0x02,
+	}))
+end
+
+--The monster being fought: <t>, while engaged.
+local function autoxp_fought_monster()
+	if player.status ~= 'Engaged' then return end
+	local mob = windower.ffxi.get_mob_by_target('t')
+	if mob and mob.spawn_type == 16 and mob.hpp > 0 and autoxp_in_range(mob) then return mob end
+end
+
+--The Heal to use now, when one is due and can go. heal_at spaces out the sends: a Heal that Sel's precast refuses
+--starts no recast and no cast delay.
+local function autoxp_heal_first()
+	if not (autoxp_running() and autoxp.low_since and os.clock() >= autoxp.heal_at
+		and os.clock() - autoxp.low_since > AutoXP_Settings.HealSeconds) then return end
+	local heal = autoxp_heal()
+	if heal and not autoxp_wait_reason(heal) and (autoxp_on_me(heal) or autoxp_fought_monster()) then return heal end
+end
+
+--The first of Mana that can go now, while engaged at or under ManaMPP % MP. mana_at spaces out the sends as heal_at does.
+local function autoxp_mana_first()
+	if not (autoxp_running() and player.status == 'Engaged' and player.mpp <= (AutoXP_Settings.ManaMPP or -1)
+		and os.clock() >= autoxp.mana_at) then return end
+	for _, mana in ipairs(autoxp.manas) do
+		if not autoxp_wait_reason(mana) and (autoxp_on_me(mana) or autoxp_fought_monster()) then return mana end
+	end
+end
+
+--Set in the Auto WS section below: whether a skillchain step is due, which goes ahead of the debuffs.
+local autows_chain_due
+
+--The debuff to use next: of those that can go now, the first on the list not tried yet, then the one refused longest ago.
+--Sel's tick can stand still past a refused spell's 3 seconds, so going by the list alone would only ever try that spell.
+--debuff_at holds when each can go again on the monster being fought: never, once used.
+local function autoxp_next_debuff()
+	local mob = autoxp_running() and autoxp_fought_monster()
+	if not mob or autows_chain_due() then return end
+	if mob.id ~= autoxp.debuff_id then autoxp.debuff_id, autoxp.debuff_at = mob.id, {} end
+	local now, next_debuff, next_at = os.clock(), nil, math.huge
+	for _, debuff in ipairs(autoxp.debuffs) do
+		local at = autoxp.debuff_at[debuff.name] or 0
+		if at <= now and at < next_at and not autoxp_wait_reason(debuff) then next_debuff, next_at = debuff, at end
+	end
+	return next_debuff
+end
+
+local function autoxp_use_debuff()
+	local debuff = autoxp_next_debuff()
+	if not debuff then return false end
+	autoxp.debuff_at[debuff.name] = math.huge
+	windower.chat.input(debuff.command..' <t>')
+	add_tick_delay()
+	return true
+end
+
+--A refused job ability starts no recast and hardly holds Sel's tick, so debuff_at spaces out its sends. GearSwap gives an
+--action the game refuses (too far away, say) to aftercast as interrupted.
+function extra_user_aftercast(spell, spellMap, eventArgs)
+	if spell.interrupted and autoxp_running() and autoxp.debuff_at[spell.english] then
+		autoxp.debuff_at[spell.english] = os.clock() + 3
+	end
+end
+
+--Sel's tick runs user_tick ahead of the job's tick (its AutoBuffMode buffs) and extra_user_tick after it, so the
+--buffs go up ahead of the next pull and of the debuffs.
+function user_tick()
+	if not autoxp_running() or in_town then return false end
+
+	local heal = autoxp_heal_first()
+	if heal then
+		windower.chat.input(heal.command..(autoxp_on_me(heal) and ' <me>' or ' <t>'))
+		autoxp.heal_at = os.clock() + 3
+		add_tick_delay()
+		return true
+	end
+
+	local mana = autoxp_mana_first()
+	if mana then
+		windower.chat.input(mana.command..(autoxp_on_me(mana) and ' <me>' or ' <t>'))
+		autoxp.mana_at = os.clock() + 3
+		add_tick_delay()
+		return true
+	end
+
+	if player.status ~= 'Idle' then return false end
+
+	if os.clock() >= engaging then
+		local mob = autoxp_fight_target()
+		if mob then
+			autoxp_engage(mob)
+			add_tick_delay()
+			return true
+		end
+	end
+
+	--As in Sel's check_trust: no trust can be called with a monster on the party, outside Reives and Domain Invasion.
+	if buffactive['Reive Mark'] or buffactive['Elvorseal'] or not in_combat then
+		local trust = autoxp_callable_trust()
+		if trust then
+			autoxp.trust_calls[trust] = (autoxp.trust_calls[trust] or 0) + 1
+			windower.chat.input('/ma "'..trust..'" <me>')
+			add_tick_delay(1.5)
+			return true
+		end
+	end
+	return false
+end
+
+function extra_user_tick()
+	if not autoxp_running() or in_town then return false end
+	if player.status ~= 'Idle' then return autoxp_use_debuff() end
+	local now = os.clock()
+	if now < engaging then return false end
+	if autoxp.low_since then
+		--Trusts don't heal you between fights, so only a Heal that goes on you holds the pulls.
+		local heal = autoxp_heal()
+		if heal and autoxp_on_me(heal) then
+			autoxp_note('waiting for HP.')
+			return false
+		end
+	end
+
+	--F8's target is read on a later tick. The job's tick may have cast in between, so Pull is checked again,
+	--and a press from before a fight or a long wait is made again.
+	local targeted_at = autoxp.targeted_at
+	autoxp.targeted_at = nil
+	local pull, why = autoxp_ready_pull()
+	if targeted_at and now - targeted_at < 5 and pull then
+		local mob = windower.ffxi.get_mob_by_target('t')
+		if not autoxp_pullable(mob) then
+			autoxp_note('F8 picked no unclaimed monster within '..AutoXP_Settings.PullRange..' yalms.')
+			autoxp.retry_at = now + 3
+			return false
+		end
+		windower.chat.input(pull.command..' <t>')
+		autoxp.pull_id, autoxp.pull_name, autoxp.pull_until, autoxp.last_note = mob.id, pull.name, now + 10, nil
+		add_tick_delay()
+		return true
+	end
+	if now < autoxp.retry_at or now < autoxp.pull_until then return false end
+
+	--Dismissed only once it can be called again straight away: trusts can't be called with a monster on the party.
+	local healer = autoxp_low_healer()
+	if healer then
+		if in_combat or now < autoxp.dismiss_at or windower.ffxi.get_spell_recasts()[autoxp.healer_id] >= spell_latency then
+			autoxp_note('waiting to dismiss '..healer.name..'.')
+			return false
+		end
+		autoxp_note('dismissing '..healer.name..' at '..healer.mpp..'% MP.')
+		--Only the trust's name works here: /refa 2 and /refa p2 do nothing.
+		windower.chat.input('/refa '..healer.name)
+		autoxp.dismiss_at = now + 10
+		add_tick_delay(1)
+		return true
+	end
+	if autoxp_callable_trust() then
+		autoxp_note('waiting for trusts.')
+		return false
+	end
+	if not pull then
+		if why then autoxp_note(why) end
+		return false
+	end
+
+	send_command('setkey f8 down;wait .1;setkey f8 up')
+	autoxp.targeted_at = now
+	add_tick_delay(.5)
+	return true
+end
+
+--Polled, since Sel's tick, which the Heal timer would otherwise run on, stands still through every action.
+windower.raw_register_event('prerender', function()
+	if not autoxp_running() or os.clock() < autoxp.check_at then return end
+	autoxp.check_at = os.clock() + .25
+	local me = windower.ffxi.get_player()
+	if not me then return end
+
+	local status = res.statuses[me.status] and res.statuses[me.status].english
+	if status == 'Dead' or status == 'Engaged dead' then
+		autoxp_turn_off('you died.')
+	elseif #autoxp.heals == 0 or me.vitals.hpp > AutoXP_Settings.HealHPP then
+		autoxp.low_since = nil
+	elseif not autoxp.low_since then
+		autoxp.low_since = os.clock()
+	end
+end)
+
+function user_zone_change(new_id, old_id)
+	if state.AutoXP.value then autoxp_turn_off('zoned.') end
+end
+
 --Sel wears the idle set when engaged with no target in melee range. gs test engaged has none, so a test gets the
 --melee set wherever the target is.
 local sel_equip_gear_by_status = equip_gear_by_status
@@ -243,16 +758,31 @@ end
 --Auto WS, as on the rahvin branch: the mode offers OFF plus one option per AutoWS_List entry for the
 --current weapon set, labeled with the weaponskill and its TP, as 'Savage Blade 1000'. A gear file sets:
 --	AutoWS_List = {
---		Naegling = {{'Savage Blade', 1000}, {'Savage Blade', 1750}},
+--		Naegling = {{'Savage Blade', 1000}, {'Savage Blade', 1750}, {{'Red Lotus Blade', 'Flat Blade', 'Savage Blade'}, 1000}},
 --		Almace   = {{'Chant du Cygne', 'AM3'}},
 --	}
 --'AM2' or 'AM3' in place of the TP builds that Aftermath level at 2000 or 3000 TP, then uses the
 --weaponskill at 1000 while that level, or a higher one, is up. It fires on TP change, only while engaged,
---at <t>, and waits two seconds after a send before sending another. Changing weapon set sets it back to OFF.
+--at <t>, and waits two seconds after a send before sending another. Changing weapon set sets it back to OFF,
+--or, with Auto XP on, to Auto XP's WS choice when the new set has it.
+--A list of weaponskills is a skillchain, labeled 'Red Lotus Blade > Flat Blade > Savage Blade 1000', whose TP is the
+--opener's. Once a skillchain window is open on the target that the next weaponskill on the list would complete, by
+--anyone's weaponskill or trust's move, that one goes at 1000 TP; otherwise the first goes again as the opener. Short
+--of 1000 TP before the last one, Absorb-TP goes first when it can be cast. A step after the opener, and Absorb-TP, go
+--ahead of Auto XP's debuffs.
 --Kept from Sel's own auto-ws: the melee range check and AutoWSRestore.
 local autows_weapon, autows_list_built
 local autows_choices = {}
 local autows_next = 0
+
+local function autows_label(choice)
+	if type(choice[1]) ~= 'table' then return tostring(choice[1])..' '..tostring(choice[2]) end
+	if #choice[1] == 0 then return end
+	for _, name in ipairs(choice[1]) do
+		if type(name) ~= 'string' then return end
+	end
+	return table.concat(choice[1], ' > ')..' '..tostring(choice[2])
+end
 
 --Returns true when it rebuilt, which also sets the mode back to OFF.
 local function autows_sync()
@@ -264,8 +794,8 @@ local function autows_sync()
 	autows_choices = {}
 	local labels = {'OFF'}
 	for _, choice in ipairs(list and list[autows_weapon] or {}) do
-		if type(choice) == 'table' and choice[1] and choice[2] then
-			local label = tostring(choice[1])..' '..tostring(choice[2])
+		local label = type(choice) == 'table' and choice[1] and choice[2] and autows_label(choice)
+		if label then
 			if not autows_choices[label] then
 				labels[#labels + 1] = label
 				autows_choices[label] = choice
@@ -274,6 +804,12 @@ local function autows_sync()
 	end
 	state.AutoWS:options(unpack(labels))
 	state.AutoWS:set('OFF')
+	return true
+end
+
+local function autows_resync()
+	if not autows_sync() then return false end
+	if autoxp_running() then autoxp_set_ws() end
 	return true
 end
 
@@ -311,16 +847,150 @@ local function autows_pick(choice, tp, in_melee_range)
 	if threshold and tp >= threshold then return ws_name end
 end
 
-windower.raw_register_event('tp change', function(new_tp)
-	if state.AutoWS.value == 'OFF' then return end
+--Skillchains as Windower's Skillchains addon (Ivaar) charts them: for the property on the monster, each property that
+--chains with it, and the skillchain that makes with its level.
+local autows_chart = {
+	Light         = {Light = {'Light', 4}},
+	Darkness      = {Darkness = {'Darkness', 4}},
+	Gravitation   = {Distortion = {'Darkness', 3}, Fragmentation = {'Fragmentation', 2}},
+	Fragmentation = {Fusion = {'Light', 3}, Distortion = {'Distortion', 2}},
+	Distortion    = {Gravitation = {'Darkness', 3}, Fusion = {'Fusion', 2}},
+	Fusion        = {Fragmentation = {'Light', 3}, Gravitation = {'Gravitation', 2}},
+	Compression   = {Transfixion = {'Transfixion', 1}, Detonation = {'Detonation', 1}},
+	Liquefaction  = {Impaction = {'Fusion', 2}, Scission = {'Scission', 1}},
+	Induration    = {Reverberation = {'Fragmentation', 2}, Compression = {'Compression', 1}, Impaction = {'Impaction', 1}},
+	Reverberation = {Induration = {'Induration', 1}, Impaction = {'Impaction', 1}},
+	Transfixion   = {Scission = {'Distortion', 2}, Reverberation = {'Reverberation', 1}, Compression = {'Compression', 1}},
+	Scission      = {Liquefaction = {'Liquefaction', 1}, Reverberation = {'Reverberation', 1}, Detonation = {'Detonation', 1}},
+	Detonation    = {Compression = {'Gravitation', 2}, Scission = {'Scission', 1}},
+	Impaction     = {Liquefaction = {'Liquefaction', 1}, Detonation = {'Detonation', 1}},
+}
+
+--The add-effect message of a move that closes a skillchain, by the skillchain: from 288 for the damage, from 385 for
+--the HP a monster that absorbs the element gets back, and 767 on for the level-4 Radiance and Umbra.
+local autows_closings = {[767] = 'Radiance', [768] = 'Umbra', [769] = 'Radiance', [770] = 'Umbra'}
+for i, name in ipairs({'Light', 'Darkness', 'Gravitation', 'Fragmentation', 'Distortion', 'Fusion', 'Compression',
+		'Liquefaction', 'Induration', 'Reverberation', 'Transfixion', 'Scission', 'Detonation', 'Impaction'}) do
+	autows_closings[287 + i], autows_closings[384 + i] = name, name
+end
+
+--The messages of a move's damage, which opens a window.
+local autows_openings = {[110] = true, [185] = true, [187] = true, [317] = true, [802] = true}
+
+--Each monster's skillchain window: the properties on it, its step, and when it opens and closes. As the Skillchains
+--addon times it, a window opens 3 seconds after the move and closes 8 - step seconds after that; a level-4 skillchain,
+--or a sixth step, ends the chain.
+local autows_windows = {}
+
+local function autows_window(target_id)
+	local window = autows_windows[target_id]
+	if window and os.clock() < window.closes then return window end
+	autows_windows[target_id] = nil
+end
+
+local function autows_properties(move)
+	local props = {}
+	for _, key in ipairs({'skillchain_a', 'skillchain_b', 'skillchain_c'}) do
+		if move and move[key] and move[key] ~= '' then props[#props + 1] = move[key] end
+	end
+	return props
+end
+
+--The skillchain that properties make on a window's, with its level, tried in the game's order.
+local function autows_chains(window_props, props)
+	for _, active in ipairs(window_props) do
+		for _, prop in ipairs(props) do
+			local made = autows_chart[active] and autows_chart[active][prop]
+			if made then return made end
+		end
+	end
+end
+
+--The index of the chain's next weaponskill, for the choice it was counted on, and the step whose weaponskill was sent:
+--the chain moves on only once that lands.
+local autows_step, autows_step_label, autows_sent = 1, nil, nil
+
+--Weaponskills and, in category 11, trusts' and monsters' moves.
+windower.raw_register_event('action', function(act)
+	local moves = act.category == 3 and res.weapon_skills or act.category == 11 and res.monster_abilities
+	local target = moves and act.targets[1]
+	local action = target and target.actions[1]
+	if not action then return end
+	local props, before, now = autows_properties(moves[act.param]), autows_window(target.id), os.clock()
+	local closed_into = action.has_add_effect and autows_closings[action.add_effect_message]
+	if closed_into then
+		local step = (before and before.step or 1) + 1
+		local made = before and autows_chains(before.props, props)
+		autows_windows[target.id] = {props = {closed_into}, step = step, opens = now + 3, closes = now + 11 - step,
+			closed = step > 5 or not autows_chart[closed_into] or (made ~= nil and made[2] == 4)}
+	elseif autows_openings[action.message] and #props > 0 then
+		autows_windows[target.id] = {props = props, step = 1, opens = now + 3, closes = now + 10}
+	end
+
+	if autows_sent and act.category == 3 and act.actor_id == player.id and (closed_into or autows_openings[action.message]) then
+		local choice = autows_choices[state.AutoWS.value]
+		local chain = choice and type(choice[1]) == 'table' and choice[1]
+		if chain and moves[act.param] and moves[act.param].en == chain[autows_sent] then
+			autows_step, autows_sent = autows_sent % #chain + 1, nil
+		end
+	end
+end)
+
+--The step that would continue the skillchain on the target, and its window: the next one Auto WS hasn't used, or else
+--the first.
+local function autows_continuation(chain, target)
+	local window = autows_window(target.id)
+	if not window or window.closed then return end
+	for _, step in ipairs({autows_step, 1}) do
+		local ws = chain[step] and res.weapon_skills:with('en', chain[step])
+		if autows_chains(window.props, autows_properties(ws)) then return step, window end
+	end
+end
+
+autows_chain_due = function()
+	local choice = autows_choices[state.AutoWS.value]
+	if not (choice and type(choice[1]) == 'table') then return false end
+	local target = windower.ffxi.get_mob_by_target('t')
+	return target ~= nil and autows_continuation(choice[1], target) ~= nil
+end
+
+local function autows_absorb_ready()
+	local absorb = autoxp_action('Absorb-TP')
+	return absorb and not autoxp_wait_reason(absorb)
+end
+
+--For a chain: 'Absorb-TP', or the index of the step to use now and whether it's the opener.
+local function autows_chain_pick(choice, tp, target)
+	local chain = choice[1]
+	local step, window = autows_continuation(chain, target)
+	if step then
+		if tp < 1000 then
+			if step == #chain and step > 1 and autows_absorb_ready() then return 'Absorb-TP' end
+			return
+		end
+		if os.clock() >= window.opens then return step end
+		return
+	end
+	local threshold = autows_threshold(choice[2])
+	if threshold and tp >= threshold then return 1, true end
+end
+
+local function autows_try(new_tp)
+	if state.AutoWS.value == 'OFF' and not autoxp_running() then return end
 	gearswap.refresh_globals()
-	autows_sync()
+	--Weapons can change without a state change (gs c abyred, WeaponSets).
+	autows_resync()
 	local choice = autows_choices[state.AutoWS.value]
 	if not choice then return end
+	if autows_step_label ~= state.AutoWS.value then
+		autows_step, autows_step_label, autows_sent = 1, state.AutoWS.value, nil
+	end
 
 	local now = os.clock()
 	if now < autows_next or midaction() then return end
-	if player.status ~= 'Engaged' or (new_tp or player.tp) < 1000 then return end
+	if autoxp_heal_first() or autoxp_mana_first() then return end
+	local tp = new_tp or player.tp
+	if player.status ~= 'Engaged' then return end
 	if buffactive['Amnesia'] or buffactive['Sleep'] or buffactive['Stun'] or buffactive['Petrification'] or buffactive['Terror'] or buffactive['Charm'] then return end
 
 	local target = windower.ffxi.get_mob_by_target('t')
@@ -328,17 +998,64 @@ windower.raw_register_event('tp change', function(new_tp)
 	--Windower's mob distance is squared.
 	local distance = math.sqrt(target.distance)
 	if distance > (19.7 + target.model_size) then return end
+	local in_melee_range = distance < (3.2 + target.model_size)
 
-	local ws_name = autows_pick(choice, new_tp or player.tp, distance < (3.2 + target.model_size))
+	local ws_name
+	if type(choice[1]) == 'table' then
+		local chain = choice[1]
+		local step, opening = autows_chain_pick(choice, tp, target)
+		if step == 'Absorb-TP' then
+			autows_next = now + 2
+			windower.chat.input('/ma "Absorb-TP" <t>')
+			return
+		end
+		if not step or (opening and autoxp_next_debuff()) then return end
+		if opening then
+			ws_name = autows_pick({chain[1], choice[2]}, tp, in_melee_range)
+		elseif in_melee_range or data.weaponskills.ranged:contains(chain[step]) then
+			ws_name = chain[step]
+		end
+		if ws_name == chain[step] then autows_sent = step end
+	else
+		if tp < 1000 or autoxp_next_debuff() then return end
+		ws_name = autows_pick(choice, tp, in_melee_range)
+	end
 	if not ws_name then return end
 
 	autows_next = now + 2
 	windower.chat.input('/ws "'..ws_name..'" <t>')
+end
+
+windower.raw_register_event('tp change', function(new_tp)
+	autows_try(new_tp)
+end)
+
+--A window can open while TP stands still, between hits or at 3000, so a chain is also tried twice a second.
+local autows_poll_at = 0
+windower.raw_register_event('prerender', function()
+	if os.clock() < autows_poll_at then return end
+	autows_poll_at = os.clock() + .5
+	local choice = autows_choices[state.AutoWS.value]
+	if choice and type(choice[1]) == 'table' then autows_try() end
 end)
 
 --Sel's tick-driven auto-ws is replaced by the above.
 function check_ws()
 	return false
+end
+
+--Calls fn with the ability recasts whose ids are keys of ids reading as running, for the length of the call.
+local function with_recasts_running(ids, fn, ...)
+	local get_ability_recasts = windower.ffxi.get_ability_recasts
+	windower.ffxi.get_ability_recasts = function()
+		local recasts = get_ability_recasts()
+		for id in pairs(ids) do recasts[id] = 9999 end
+		return recasts
+	end
+	local ok, result = pcall(fn, ...)
+	windower.ffxi.get_ability_recasts = get_ability_recasts
+	if not ok then error(result, 0) end
+	return result
 end
 
 --While Auto WS Buff handles them, a job's tick buffing (job_check_buff under AutoBuffMode) must not use the
@@ -358,18 +1075,56 @@ local function wrap_job_check_buff()
 		if not state.AutoWSBuff.value or not ws_buff_list or (player.main_job == 'WAR' and state.AutoBuffMode.value ~= 'Off') then
 			return sel_job_check_buff(...)
 		end
-		local get_ability_recasts = windower.ffxi.get_ability_recasts
-		windower.ffxi.get_ability_recasts = function()
-			local recasts = get_ability_recasts()
-			for id in pairs(ws_buff_recast_ids) do recasts[id] = 9999 end
-			return recasts
-		end
-		local ok, result = pcall(sel_job_check_buff, ...)
-		windower.ffxi.get_ability_recasts = get_ability_recasts
-		if not ok then error(result, 0) end
-		return result
+		return with_recasts_running(ws_buff_recast_ids, sel_job_check_buff, ...)
 	end
 	job_check_buff_wrapped = job_check_buff
+end
+
+--The recast ids of the job abilities fn types through windower.chat.input while it runs.
+local function abilities_typed(fn, ...)
+	local recast_ids = {}
+	local chat = windower.chat
+	local input = chat.input
+	chat.input = function(text, ...)
+		local id = get_ability_id_by_name(text:match('^/ja "(.-)"') or '')
+		if id then recast_ids[res.job_abilities[id].recast_id] = true end
+		return input(text, ...)
+	end
+	local ok, err = pcall(fn, ...)
+	chat.input = input
+	if not ok then error(err, 0) end
+	return recast_ids
+end
+
+--A job file holds a weapon skill for an ability (Sekkanoki, Warcry, a step) and sends it again a second later, which
+--it would hold the same way while that ability hadn't taken: every press and every Auto WS try would start a loop that
+--runs until a reload. Sent again within 3 seconds of its last hold, a weapon skill is held only for an ability not yet
+--tried on it, the ones tried reading as on recast while the job file decides. Pressed again within 0.9 seconds of a
+--hold, before the job file's own second send, it is dropped.
+local ws_holds = {}
+local job_precast_wrapped
+
+local function wrap_job_precast()
+	if not job_precast or job_precast_wrapped == job_precast then return end
+	local job_file_precast = job_precast
+	job_precast = function(spell, spellMap, eventArgs)
+		if spell.type ~= 'WeaponSkill' or spell.test then return job_file_precast(spell, spellMap, eventArgs) end
+		local hold = ws_holds[spell.english]
+		local since_hold = hold and os.clock() - hold.at
+		if since_hold and since_hold < .9 then
+			eventArgs.cancel = true
+			return
+		end
+		local tried = since_hold and since_hold < 3 and hold.tried or {}
+		local used = abilities_typed(with_recasts_running, tried, job_file_precast, spell, spellMap, eventArgs)
+		if eventArgs.cancel and next(used) then
+			for id in pairs(used) do tried[id] = true end
+			ws_holds[spell.english] = {tried = tried, at = os.clock()}
+		else
+			ws_holds[spell.english] = nil
+		end
+	end
+	job_precast_wrapped = job_precast
 end
 
 --A refused action sets no next_cast, and with latency at .5 add_tick_delay() adds nothing, so a tick that sent the
@@ -380,6 +1135,40 @@ function check_amnesia(spell, spellMap, eventArgs)
 	add_tick_delay(2)
 	return true
 end
+
+--Any action a filter cancels sets no next_cast either, so the tick would send it again the next frame for as long as
+--the filter cancels it. Half a second between tries, the tick's pace with nothing to do.
+local gearswap_cancel_spell = cancel_spell
+function cancel_spell(...)
+	add_tick_delay(.5)
+	return gearswap_cancel_spell(...)
+end
+
+--Names in the chat log a line sent more than five times in one second, which only an action sent again every frame
+--does: once, until a second passes without it.
+local loop_limit = 5
+local loop_sends, loop_warned = {}, {}
+
+local function loop_watch(text)
+	local now = os.clock()
+	local sends = loop_sends[text] or {}
+	loop_sends[text] = sends
+	while sends[1] and sends[1] <= now - 1 do table.remove(sends, 1) end
+	if #sends == 0 then loop_warned[text] = nil end
+	sends[#sends + 1] = now
+	if #sends > loop_limit and not loop_warned[text] then
+		loop_warned[text] = true
+		add_to_chat(123, 'Loop warning: '..text..' sent '..#sends..' times in one second.')
+	end
+end
+
+--GearSwap shares one windower table among the job files it loads, so the loaded job's environment gets its own, with
+--chat.input wrapped.
+local unwatched_windower, unwatched_chat = windower, windower.chat
+windower = setmetatable({chat = setmetatable({input = function(text, ...)
+	loop_watch(text)
+	return unwatched_chat.input(text, ...)
+end}, {__index = unwatched_chat})}, {__index = unwatched_windower})
 
 --Yalms a range-12 spell, as every enemy spell a buff list holds, reaches past the monster's own size.
 local enemy_spell_reach = 20.4
@@ -535,8 +1324,9 @@ end
 
 --Runs at load and on every subjob change.
 function extra_user_setup()
-	autows_sync()
+	autows_resync()
 	wrap_job_check_buff()
+	wrap_job_precast()
 	queue_after_job_change()
 end
 
@@ -570,12 +1360,14 @@ function user_state_change(stateField, newValue, oldValue)
 	elseif stateField == 'Weapons' then
 		skip_dual_sets()
 		local was = state.AutoWS.value
-		if autows_sync() and was ~= 'OFF' then add_to_chat(122, 'Auto WS is now OFF.') end
+		if autows_resync() and was ~= 'OFF' and state.AutoWS.value == 'OFF' then add_to_chat(122, 'Auto WS is now OFF.') end
 	elseif stateField == 'Auto Weaponskill Mode' and newValue and not state.RngHelper.value then
 		state.AutoWSMode:set(false)
 		add_to_chat(122, 'Auto Weaponskill Mode only drives RngHelper ranged auto-ws now; melee auto-ws is gs c cycle AutoWS.')
 	elseif stateField == 'RngHelper' and not newValue and state.AutoWSMode.value then
 		state.AutoWSMode:set(false)
+	elseif stateField == 'Auto XP' and newValue ~= oldValue then
+		if newValue then autoxp_start() else autoxp_stop() end
 	end
 end
 

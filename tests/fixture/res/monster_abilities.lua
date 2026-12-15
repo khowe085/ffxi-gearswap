@@ -9,6 +9,7 @@ return {
     [353] = {id=353,en="Death Scissors",ja="デスシザース"},
     [374] = {id=374,en="Ripper Fang",ja="リッパーファング"},
     [376] = {id=376,en="Foul Breath",ja="ファウルブレス"},
+    [943] = {id=943,en="Vorpal Blade",ja="ボーパルブレード",skillchain_a="Scission",skillchain_b="Impaction",skillchain_c=""},
     [1943] = {id=1943,en="Slapstick",ja="スラップスティック",skillchain_a="Reverberation",skillchain_b="Impaction",skillchain_c=""},
     [1945] = {id=1945,en="Provoke",ja="挑発"},
     [1947] = {id=1947,en="Flashbulb",ja="フラッシュバルブ"},

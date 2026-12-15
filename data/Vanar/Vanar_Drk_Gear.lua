@@ -296,11 +296,28 @@ function select_default_macro_book()
 end
 
 AutoWS_List = {
-	['Foenaria'] = { { 'Origin', 1000 }, { 'Origin', 1750 }, { 'Origin', 2750 }, { 'Origin', 'AM2' }, { 'Origin', 'AM3' } },
+	['Foenaria'] = { { 'Origin', 1000 }, { 'Origin', 1750 }, { 'Origin', 2750 }, { 'Origin', 'AM2' }, { 'Origin', 'AM3' }, { { 'Origin', 'Origin', 'Origin' }, 1000 } },
 	['Empy'] = { { 'Torcleaver', 1000 }, { 'Torcleaver', 1750 }, { 'Torcleaver', 2750 }, { 'Torcleaver', 'AM2' }, { 'Torcleaver', 'AM3' } },
 	['Montante'] = { { 'Torcleaver', 1000 }, { 'Torcleaver', 1750 }, { 'Torcleaver', 2750 } },
 	['Naegling'] = { { 'Savage Blade', 1000 }, { 'Savage Blade', 1750 }, { 'Savage Blade', 2750 } },
 	['Loxotic'] = { { 'Judgment', 1000 }, { 'Judgment', 1750 }, { 'Judgment', 2750 } },
+}
+
+--gs c toggle AutoXP; the Auto XP comment in User-Globals.lua says what each field does. Its WS needs the Foenaria weapon set.
+AutoXP_Settings = {
+	Trusts = 'Default',
+	Healer = 'Yoran-Oran (UC)',
+	HealerMPP = 10,
+	Buffs = 'Auto',
+	WS = 'Origin > Origin > Origin 1000',
+	Pull = {'Drain', 'Bio'},
+	PullRange = 20,
+	Debuffs = {},
+	Heal = {'Drain III', 'Drain II'},
+	HealHPP = 49,
+	HealSeconds = 0,
+	Mana = {},
+	ManaMPP = 30,
 }
 
 buff_spell_lists = {
@@ -309,7 +326,7 @@ buff_spell_lists = {
 		{Name='Endark II',		Buff='Endark',			SpellID=856,	When='Always'},
 		{Name='Absorb-STR',		Buff='STR Boost',		SpellID=266,	When='Combat'},
 		{Name='Absorb-ACC',		Buff='Accuracy Boost',	SpellID=242,	When='Combat'},
-		{Name='Drain II',		Buff='Max HP Boost',	SpellID=880,	When='Combat'},
+		{Name='Drain III',		Buff='Max HP Boost',	SpellID=880,	When='Combat'},
 	},
 
 	Default = {
@@ -318,8 +335,9 @@ buff_spell_lists = {
 	},
 }
 
---Drains wait for Nether Void, then Dark Seal, each used first when it is ready and its buff is down; one on
---recast is passed over, and with neither to use the drain goes out at once.
+--Drains wait for Nether Void, then Dark Seal, used first when both are ready; one whose buff is up, or that the
+--character doesn't have, is left out. With either still on recast the drain goes out at once and both wait for a later
+--drain, which keeps their recasts in step.
 local drain_spells = S{'Drain','Drain II','Drain III'}
 local drain_abilities = {
 	{name='Nether Void', recast=91},
@@ -357,6 +375,7 @@ local function drain_chain_send(chain)
 	add_tick_delay(drain_chain_timeout)
 	local timeout = function()
 		if drain_chain == chain and chain.step_id == step_id then
+			add_to_chat(122, 'Drain chain: no answer to '..ability..' in '..drain_chain_timeout..' seconds, going on without it.')
 			chain.step = chain.step + 1
 			drain_chain_send(chain)
 		end
@@ -386,7 +405,9 @@ function user_job_filter_precast(spell, spellMap, eventArgs)
 	local recasts = windower.ffxi.get_ability_recasts()
 	local abilities = {}
 	for _, ability in ipairs(drain_abilities) do
-		if not buffactive[ability.name] and recasts[ability.recast] == 0 then
+		local recast = recasts[ability.recast]
+		if recast and not buffactive[ability.name] then
+			if recast >= latency then return end
 			abilities[#abilities + 1] = ability.name
 		end
 	end
