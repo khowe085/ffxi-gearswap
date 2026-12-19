@@ -151,3 +151,77 @@ describe('AutoBuffMode in a skillchain window', function()
         assert.same({on_me('Refresh III')}, gs:action_entries())
     end)
 end)
+
+describe('AutoBuffMode while Auto WS has a weapon skill ready', function()
+    -- Autoy engaged with Naegling, AutoBuffMode Auto and Auto WS on Savage Blade 1000 (Auto WS Buff off), reaching
+    -- 1000 TP while Refresh III, the list's first spell, is still out.
+    -- Returns the session and the time Refresh III went out.
+    local function ready_mid_cast()
+        local gs = autoy.boot({user = function(user) user.state.AutoWSBuff:set(false) end})
+        gs:console('gs c set Weapons Naegling')
+        gs:engage()
+        gs:console('gs c set AutoWS Savage Blade 1000')
+        gs:console('gs c set AutoBuffMode Auto')
+        gs:traffic()
+        local cast = gs:play_until_action(2)
+        gs:traffic()
+        gs:set_tp(1000)
+        return gs, cast
+    end
+
+    -- Savage Blade is refused each time it's sent, so it stays ready.
+    local function refuse_savage_blade(gs)
+        gs.user.user_filter_precast = function(spell, spellMap, eventArgs)
+            if spell.english == 'Savage Blade' then eventArgs.cancel = true end
+        end
+    end
+
+    -- Sel's tick first runs 4.4 seconds after Refresh III went out (as above, from its cast time), holds Haste II from
+    -- then, and lets it go at its first run 10 seconds on.
+    it('holds its next spell for 10 seconds from its first tick with the weapon skill ready', function()
+        local gs, cast = ready_mid_cast()
+        refuse_savage_blade(gs)
+        gs:finish_action()
+        gs:gain_buff('Refresh')
+        local haste = gs:play_until_action(20)
+        assert.same({on_me('Haste II')}, gs:action_entries())
+        assert.near(14.7, haste - cast, 0.35)
+    end)
+
+    -- Held from the first tick (4.4 seconds after Refresh III), Savage Blade lands at 5 seconds and opens the 8-second
+    -- skillchain window, and TP is back at 1000 a second later: Haste II waits for that weapon skill's 10 seconds, not
+    -- for what's left of the first one's.
+    it('counts 10 seconds from a weapon skill coming ready again inside a skillchain window', function()
+        local gs, cast = ready_mid_cast()
+        refuse_savage_blade(gs)
+        gs.game.monster.claim_id = gs.game.player.id
+        gs:finish_action()
+        gs:gain_buff('Refresh')
+        gs:play(5)
+        autoy.lands(gs, 'Savage Blade')
+        gs:set_tp(0)
+        gs:play(1)
+        gs:set_tp(1000)
+        local haste = gs:play_until_action(20)
+        assert.same({on_me('Haste II')}, gs:action_entries())
+        assert.is_true(haste - cast > 15.5 and haste - cast < 18, 'Haste II went ' .. (haste - cast) .. ' s in')
+    end)
+
+    it('gives a weapon skill that comes ready again its own 10 seconds', function()
+        local gs = ready_mid_cast()
+        refuse_savage_blade(gs)
+        gs:finish_action()
+        gs:gain_buff('Refresh')
+        gs:play(8)
+        gs:set_tp(0)
+        gs:play_until_action(2)
+        assert.same({on_me('Haste II')}, gs:action_entries())
+        gs:finish_action()
+        gs:gain_buff('Haste')
+        local ready = gs.game.clock
+        gs:set_tp(1000)
+        local reraise = gs:play_until_action(20)
+        assert.same({on_me('Reraise')}, gs:action_entries())
+        assert.is_true(reraise - ready > 10)
+    end)
+end)

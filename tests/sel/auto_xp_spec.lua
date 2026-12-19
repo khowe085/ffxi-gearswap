@@ -680,8 +680,6 @@ describe('AutoXP', function()
             assert.same({'Paralyze'}, gs:actions())
             gs:finish_action()
             gs:play(4)
-            gs:forget()
-            gs:set_tp(1100)
             assert.same({'Savage Blade'}, gs:actions())
         end)
 
