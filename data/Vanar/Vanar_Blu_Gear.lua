@@ -135,7 +135,7 @@ function init_gear_sets()
 	-- FC 52, 56 with Colada
 	sets.precast.FC = {main=gear.colada_refresh,
 		head="Amalric Coif +1",ear1="Loquac. Earring",ear2="Etiolation Earring",
-		body="Luhlaza Jubbah +1",hands="Pinga Mittens",ring1="Prolix Ring",ring2="Naji's Loop",
+		body="Luhlaza Jubbah +1",hands="Sworn Gauntlets",ring1="Prolix Ring",ring2="Naji's Loop",
 		back="Fi Follet Cape +1",waist="Witful Belt",legs="Enif Cosciales",feet="Chelona Boots"}
 
 	sets.precast.FC.Utsusemi = set_combine(sets.precast.FC, {})

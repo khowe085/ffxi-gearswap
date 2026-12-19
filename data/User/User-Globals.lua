@@ -40,8 +40,9 @@ trust_lists = {
 	Oddy1 = {'Valaineral','Kupipi','Koru-Moru','Brygid','Joachim'},
 	Oddy2 = {'Rughadjeen','Mihli Aliapoh','Ferreous Coffin', 'King of Hearts','Ulmia'	},
 	Oddy3 = {'August','Cherukiki','Arciela II', 'Qultada','Moogle'},
+	AutoXp = { 'Cornelia', 'Yoran-Oran (UC)','Koru-Moru' }
 }
-state.AutoTrustMode = M{['description'] = 'Auto Trust Mode','Off','Default','Tanks1','Limbus','Totems','Oddy1','Oddy2','Oddy3'}
+state.AutoTrustMode = M{['description'] = 'Auto Trust Mode','Off','Default','Tanks1','Limbus','Totems','Oddy1','Oddy2','Oddy3','AutoXp'}
 
 
 send_command('bind f6 gs c cycle AutoTrustMode') --Cycles through Off and the trust_lists entries, summoning that list's trusts automatically.

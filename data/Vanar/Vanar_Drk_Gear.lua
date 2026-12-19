@@ -227,14 +227,12 @@ function init_gear_sets()
 
 	-- Engaged sets
 	sets.engaged = {
-		main="Foenaria",
-		sub="Dilet.'s Grip +1",
 		ammo="Coiste Bodhar",
 		head="Flam. Zucchetto +2",
-		body="Crepuscular Mail",
-		hands="Sulev. Gauntlets +2",
+		body="Sakpata's Plate",
+		hands="Sakpata's Gauntlets",
 		legs="Ig. Flanchard +4",
-		feet="Flam. Gambieras +2",
+		feet="Sakpata's Leggings",
 		neck="Asperity Necklace",
 		waist="Sailfi Belt +1",
 		left_ear="Alabaster Earring",
@@ -305,14 +303,14 @@ AutoWS_List = {
 
 --gs c toggle AutoXP; the Auto XP comment in User-Globals.lua says what each field does. Its WS needs the Foenaria weapon set.
 AutoXP_Settings = {
-	Trusts = 'Default',
+	Trusts = 'AutoXp',
 	Healer = 'Yoran-Oran (UC)',
 	HealerMPP = 10,
 	Buffs = 'Auto',
 	WS = 'Origin > Origin > Origin 1000',
-	Pull = {'Drain', 'Bio'},
+	Pull = {'Bio II'},
 	PullRange = 20,
-	Debuffs = {},
+	Debuffs = {'Stun'},
 	Heal = {'Drain III', 'Drain II'},
 	HealHPP = 49,
 	HealSeconds = 0,
@@ -324,10 +322,12 @@ buff_spell_lists = {
 	Auto = { --Options for When are: Always, Engaged, Idle, OutOfCombat, Combat
 		{Name='Dread Spikes',	Buff='Dread Spikes',	SpellID=277,	When='Always'},
 		{Name='Endark II',		Buff='Endark',			SpellID=856,	When='Always'},
-		{Name='Absorb-STR',		Buff='STR Boost',		SpellID=266,	When='Combat'},
-		{Name='Absorb-ACC',		Buff='Accuracy Boost',	SpellID=242,	When='Combat'},
-		{Name='Drain III',		Buff='Max HP Boost',	SpellID=880,	When='Combat'},
+		-- {Name='Absorb-STR',		Buff='STR Boost',		SpellID=266,	When='Combat'},
+		-- {Name='Absorb-ACC',		Buff='Accuracy Boost',	SpellID=242,	When='Combat'},
+		-- {Name='Drain III',		Buff='Max HP Boost',	SpellID=880,	When='Combat'},
 	},
+
+	
 
 	Default = {
 		{Name='Dread Spikes',	Buff='Dread Spikes',	SpellID=277,	Reapply=false},
