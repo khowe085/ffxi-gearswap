@@ -768,12 +768,16 @@ end
 --A list of weaponskills is a skillchain, labeled 'Red Lotus Blade > Flat Blade > Savage Blade 1000', whose TP is the
 --opener's. Once a skillchain window is open on the target that the next weaponskill on the list would complete, by
 --anyone's weaponskill or trust's move, that one goes at 1000 TP; otherwise the first goes again as the opener. Short
---of 1000 TP before the last one, Absorb-TP goes first when it can be cast. A step after the opener, and Absorb-TP, go
---ahead of Auto XP's debuffs.
+--of 1000 TP before the last one by more than the character's last melee round gave, Absorb-TP goes first when it can
+--be cast; within a round of it, the last one waits for the TP. A step after the opener, and Absorb-TP, go ahead of Auto
+--XP's debuffs.
 --Kept from Sel's own auto-ws: the melee range check and AutoWSRestore.
 local autows_weapon, autows_list_built
 local autows_choices = {}
 local autows_next = 0
+--The TP the character's last melee round gave, told by the TP rise within a second of its melee action; 0 until one
+--is seen.
+local autows_swing_tp, autows_swing_at = 0, nil
 
 local function autows_label(choice)
 	if type(choice[1]) ~= 'table' then return tostring(choice[1])..' '..tostring(choice[2]) end
@@ -910,8 +914,12 @@ end
 --the chain moves on only once that lands.
 local autows_step, autows_step_label, autows_sent = 1, nil, nil
 
---Weaponskills and, in category 11, trusts' and monsters' moves.
+--The character's melee rounds, weaponskills and, in category 11, trusts' and monsters' moves.
 windower.raw_register_event('action', function(act)
+	if act.category == 1 and act.actor_id == player.id then
+		autows_swing_at = os.clock()
+		return
+	end
 	local moves = act.category == 3 and res.weapon_skills or act.category == 11 and res.monster_abilities
 	local target = moves and act.targets[1]
 	local action = target and target.actions[1]
@@ -965,7 +973,7 @@ local function autows_chain_pick(choice, tp, target)
 	local step, window = autows_continuation(chain, target)
 	if step then
 		if tp < 1000 then
-			if step == #chain and step > 1 and autows_absorb_ready() then return 'Absorb-TP' end
+			if step == #chain and step > 1 and tp + autows_swing_tp < 1000 and autows_absorb_ready() then return 'Absorb-TP' end
 			return
 		end
 		if os.clock() >= window.opens then return step end
@@ -1026,7 +1034,10 @@ local function autows_try(new_tp)
 	windower.chat.input('/ws "'..ws_name..'" <t>')
 end
 
-windower.raw_register_event('tp change', function(new_tp)
+windower.raw_register_event('tp change', function(new_tp, old_tp)
+	if autows_swing_at and os.clock() - autows_swing_at <= 1 and new_tp > old_tp then
+		autows_swing_tp, autows_swing_at = new_tp - old_tp, nil
+	end
 	autows_try(new_tp)
 end)
 
