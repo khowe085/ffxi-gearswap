@@ -12,10 +12,10 @@ Every mode below can be changed in game with `//gs c toggle <Mode>` (on/off mode
 | `!F7` | set | DefenseMode Resist | Turns on the resist defense set |
 | `!^F7` | cycle | ResistDefenseMode | MEVA, then per job |
 | `F9` | cycle | Weapons | The job file's weapon sets |
-| `^F9` | cycle | AutoWS | OFF, then the current weapon set's `AutoWS_List` choices; back to OFF on a weapon change, unless AutoXP is on and the new weapon set has its WS choice. A choice that lists weapon skills is a skillchain: each next one goes once a window is open that it would complete, the first opens again otherwise, and Absorb-TP comes before the last one when TP is short |
+| `^F9` | cycle | AutoWS | OFF, then the current weapon set's `AutoWS_List` choices; back to OFF on a weapon change, unless AutoXP is on and the new weapon set has its WS choice. A choice that lists weapon skills is a skillchain: each next one goes once a window is open that it would complete, the first opens again otherwise, and Absorb-TP comes before the last one when TP is short of 1000 by more than your last melee round gave; within a round of it, the last one waits for the TP |
 | `!F9` | toggle | UnlockWeapons | off, on (RDM starts on). Lets sets change main and sub out of combat; while engaged they stay put |
 | `@F9` | cycle | RangedMode | Set per job |
-| `F10` | cycle | AutoBuffMode | Off, Auto, then the job's other buff lists |
+| `F10` | cycle | AutoBuffMode | Off, Auto, then the job's other buff lists. Spells wait while Auto WS has a weapon skill ready, for 10 seconds at most |
 | `^F10` | cycle | AutoFoodMode | Off, then the job's `food_lists` entries |
 | `!F10` | toggle | AutoStunMode | off, on |
 | `!^F10` | toggle | AutoNukeMode | off, on |

@@ -763,18 +763,22 @@ end
 --		Almace   = {{'Chant du Cygne', 'AM3'}},
 --	}
 --'AM2' or 'AM3' in place of the TP builds that Aftermath level at 2000 or 3000 TP, then uses the
---weaponskill at 1000 while that level, or a higher one, is up. It fires on TP change, only while engaged,
+--weaponskill at 1000 while that level, or a higher one, is up. It fires on TP change and twice a second, only while engaged,
 --at <t>, and waits two seconds after a send before sending another. Changing weapon set sets it back to OFF,
 --or, with Auto XP on, to Auto XP's WS choice when the new set has it.
 --A list of weaponskills is a skillchain, labeled 'Red Lotus Blade > Flat Blade > Savage Blade 1000', whose TP is the
 --opener's. Once a skillchain window is open on the target that the next weaponskill on the list would complete, by
 --anyone's weaponskill or trust's move, that one goes at 1000 TP; otherwise the first goes again as the opener. Short
---of 1000 TP before the last one, Absorb-TP goes first when it can be cast. A step after the opener, and Absorb-TP, go
---ahead of Auto XP's debuffs.
+--of 1000 TP before the last one by more than the character's last melee round gave, Absorb-TP goes first when it can
+--be cast; within a round of it, the last one waits for the TP. A step after the opener, and Absorb-TP, go ahead of Auto
+--XP's debuffs.
 --Kept from Sel's own auto-ws: the melee range check and AutoWSRestore.
 local autows_weapon, autows_list_built
 local autows_choices = {}
 local autows_next = 0
+--The TP the character's last melee round gave, told by the TP rise within a second of its melee action; 0 until one
+--is seen.
+local autows_swing_tp, autows_swing_at = 0, nil
 
 local function autows_label(choice)
 	if type(choice[1]) ~= 'table' then return tostring(choice[1])..' '..tostring(choice[2]) end
@@ -911,8 +915,12 @@ end
 --the chain moves on only once that lands.
 local autows_step, autows_step_label, autows_sent = 1, nil, nil
 
---Weaponskills and, in category 11, trusts' and monsters' moves.
+--The character's melee rounds, weaponskills and, in category 11, trusts' and monsters' moves.
 windower.raw_register_event('action', function(act)
+	if act.category == 1 and act.actor_id == player.id then
+		autows_swing_at = os.clock()
+		return
+	end
 	local moves = act.category == 3 and res.weapon_skills or act.category == 11 and res.monster_abilities
 	local target = moves and act.targets[1]
 	local action = target and target.actions[1]
@@ -966,7 +974,7 @@ local function autows_chain_pick(choice, tp, target)
 	local step, window = autows_continuation(chain, target)
 	if step then
 		if tp < 1000 then
-			if step == #chain and step > 1 and autows_absorb_ready() then return 'Absorb-TP' end
+			if step == #chain and step > 1 and tp + autows_swing_tp < 1000 and autows_absorb_ready() then return 'Absorb-TP' end
 			return
 		end
 		if os.clock() >= window.opens then return step end
@@ -976,21 +984,22 @@ local function autows_chain_pick(choice, tp, target)
 	if threshold and tp >= threshold then return 1, true end
 end
 
-local function autows_try(new_tp)
+--The choice Auto WS is set to, once it has caught up with a weapon change (gs c abyred and WeaponSets change weapons
+--without a state change) and a change of choice; nil while it's OFF.
+local function autows_current_choice()
 	if state.AutoWS.value == 'OFF' and not autoxp_running() then return end
-	gearswap.refresh_globals()
-	--Weapons can change without a state change (gs c abyred, WeaponSets).
 	autows_resync()
 	local choice = autows_choices[state.AutoWS.value]
-	if not choice then return end
-	if autows_step_label ~= state.AutoWS.value then
+	if choice and autows_step_label ~= state.AutoWS.value then
 		autows_step, autows_step_label, autows_sent = 1, state.AutoWS.value, nil
 	end
+	return choice
+end
 
-	local now = os.clock()
-	if now < autows_next or midaction() then return end
+--What Auto WS would use at the target now, its two-second wait and any action still out aside: a weapon skill's name,
+--with its step when it's the chain's, or 'Absorb-TP'. nil when it would use nothing.
+local function autows_due(choice, tp)
 	if autoxp_heal_first() or autoxp_mana_first() then return end
-	local tp = new_tp or player.tp
 	if player.status ~= 'Engaged' then return end
 	if buffactive['Amnesia'] or buffactive['Sleep'] or buffactive['Stun'] or buffactive['Petrification'] or buffactive['Terror'] or buffactive['Charm'] then return end
 
@@ -1001,43 +1010,71 @@ local function autows_try(new_tp)
 	if distance > (19.7 + target.model_size) then return end
 	local in_melee_range = distance < (3.2 + target.model_size)
 
-	local ws_name
 	if type(choice[1]) == 'table' then
 		local chain = choice[1]
 		local step, opening = autows_chain_pick(choice, tp, target)
-		if step == 'Absorb-TP' then
-			autows_next = now + 2
-			windower.chat.input('/ma "Absorb-TP" <t>')
-			return
-		end
+		if step == 'Absorb-TP' then return step end
 		if not step or (opening and autoxp_next_debuff()) then return end
+		local ws_name
 		if opening then
 			ws_name = autows_pick({chain[1], choice[2]}, tp, in_melee_range)
 		elseif in_melee_range or data.weaponskills.ranged:contains(chain[step]) then
 			ws_name = chain[step]
 		end
-		if ws_name == chain[step] then autows_sent = step end
-	else
-		if tp < 1000 or autoxp_next_debuff() then return end
-		ws_name = autows_pick(choice, tp, in_melee_range)
+		return ws_name, ws_name == chain[step] and step or nil
 	end
-	if not ws_name then return end
-
-	autows_next = now + 2
-	windower.chat.input('/ws "'..ws_name..'" <t>')
+	if tp < 1000 or autoxp_next_debuff() then return end
+	return autows_pick(choice, tp, in_melee_range)
 end
 
-windower.raw_register_event('tp change', function(new_tp)
+local function autows_try(new_tp)
+	if state.AutoWS.value == 'OFF' and not autoxp_running() then return end
+	gearswap.refresh_globals()
+	local choice = autows_current_choice()
+	if not choice then return end
+	local now = os.clock()
+	if now < autows_next or midaction() then return end
+	local action, step = autows_due(choice, new_tp or player.tp)
+	if not action then return end
+
+	autows_next = now + 2
+	if action == 'Absorb-TP' then
+		windower.chat.input('/ma "Absorb-TP" <t>')
+		return
+	end
+	if step then autows_sent = step end
+	windower.chat.input('/ws "'..action..'" <t>')
+end
+
+--os.clock() time Auto WS has had something ready since, while it has; nil while it has nothing ready.
+local autows_ready_since = nil
+
+--Whether AutoBuffMode's spells wait for Auto WS: while it has a weapon skill or Absorb-TP ready, for at most 10
+--seconds, so one the game keeps refusing can't hold the buffs for good.
+local function autows_holds_buffs()
+	local choice = autows_current_choice()
+	if not (choice and autows_due(choice, player.tp)) then
+		autows_ready_since = nil
+		return false
+	end
+	autows_ready_since = autows_ready_since or os.clock()
+	return os.clock() - autows_ready_since < 10
+end
+
+windower.raw_register_event('tp change', function(new_tp, old_tp)
+	if autows_swing_at and os.clock() - autows_swing_at <= 1 and new_tp > old_tp then
+		autows_swing_tp, autows_swing_at = new_tp - old_tp, nil
+	end
 	autows_try(new_tp)
 end)
 
---A window can open while TP stands still, between hits or at 3000, so a chain is also tried twice a second.
+--A weapon skill can come due while TP stands still: a skillchain window opening between hits, an action that was out
+--when TP came ending, or TP at 3000. So Auto WS also tries twice a second.
 local autows_poll_at = 0
 windower.raw_register_event('prerender', function()
 	if os.clock() < autows_poll_at then return end
 	autows_poll_at = os.clock() + .5
-	local choice = autows_choices[state.AutoWS.value]
-	if choice and type(choice[1]) == 'table' then autows_try() end
+	if autows_choices[state.AutoWS.value] then autows_try() end
 end)
 
 --Sel's tick-driven auto-ws is replaced by the above.
@@ -1202,11 +1239,15 @@ end
 local skillchain_window_until = nil
 local skillchain_window_length = 8
 
---Sel's AutoBuffMode buffing with four more checks: enough MP for the spell, and, for a BLU spell that needs
+--Sel's AutoBuffMode buffing with five more checks: enough MP for the spell, and, for a BLU spell that needs
 --Unbridled Learning, that it's ready, so a cast isn't tried that can only fail; a spell only an enemy can
---take goes at the monster targeted, not at the player; and nothing is cast while a skillchain window is open.
+--take goes at the monster targeted, not at the player; and nothing is cast while a skillchain window is open, or while
+--Auto WS has a weapon skill ready (for 10 seconds at most).
 function check_buff()
+	--Asked ahead of the skillchain window's check, so a weapon skill's 10 seconds count from when it came ready.
+	local held_for_ws = autows_holds_buffs()
 	if skillchain_window_until and os.clock() < skillchain_window_until then return false end
+	if held_for_ws then return false end
 	if state.AutoBuffMode.value ~= 'Off' and not in_town then
 		local spell_recasts = windower.ffxi.get_spell_recasts()
 		local buff_list = buff_spell_lists[state.AutoBuffMode.value]
