@@ -89,7 +89,7 @@ function init_gear_sets()
 	sets.weapons['Crocea Acc'] = {main="Crocea Mors",sub="Almace",range=empty}
 	--A mode whose name contains 'Enspell' gets RDM.lua's enspell gear while an enspell is up: Orpheus's Sash or the element's obi, and Zodiac Ring.
 	sets.weapons.Enspell = {main="Tauret",sub="Forfend +1",range=empty}
-	sets.weapons['Dual Enspell'] = {main="Tauret",sub="Gleti's Knife",range=empty}
+	sets.weapons['Dual Enspell'] = {main="Ethereal Dagger",sub="Qutrub Knife",range=empty}
 
 	sets.weapons.Idle = {main=gear.colada_refresh,sub="Archduke's Shield",range=empty}
 	sets.weapons.Idle.PDT = set_combine(sets.weapons.Idle, {sub="Forfend +1"})
@@ -240,20 +240,20 @@ function init_gear_sets()
 	sets.Self_Phalanx = {}
 	sets.Self_Phalanx.DW = {}
 
-	sets.midcast['Enfeebling Magic'] = {main="Bunzi's Rod",sub="Ammurapi Shield",range="Ullr",ammo=empty,
+	sets.midcast['Enfeebling Magic'] = {main="Crocea Mors",sub="Ammurapi Shield",range="Ullr",ammo=empty,
 		head="Viti. Chapeau +4",neck="Dls. Torque +2",ear1="Snotra Earring",ear2="Leth. Earring +1",
 		body="Lethargy Sayon +3",hands="Leth. Ganth. +3",ring1="Stikini Ring",ring2="Stikini Ring",
 		back=gear.mnd_enfeebling_jse_back,waist="Obstin. Sash",legs="Leth. Fuseau +3",feet="Viti. Boots +4"}
 
-	sets.midcast['Enfeebling Magic'].Resistant = {main="Bunzi's Rod",sub="Ammurapi Shield",range="Ullr",ammo=empty,
+	sets.midcast['Enfeebling Magic'].Resistant = {main="Crocea Mors",sub="Ammurapi Shield",range="Ullr",ammo=empty,
 		head="Viti. Chapeau +4",neck="Dls. Torque +2",ear1="Snotra Earring",ear2="Leth. Earring +1",
 		body="Atrophy Tabard +4",hands="Leth. Ganth. +3",ring1="Stikini Ring",ring2="Stikini Ring",
 		back=gear.mnd_enfeebling_jse_back,waist="Obstin. Sash",legs="Atro. Tights +4",feet="Viti. Boots +4"}
 
-	sets.midcast['Enfeebling Magic'].DW = {main="Bunzi's Rod",sub="Maxentius"}
+	sets.midcast['Enfeebling Magic'].DW = {main="Crocea Mors",sub="Bunzi's Rod"}
 
 	-- Lethargy set (5 pieces): duration +50% with Composure
-	sets.midcast.Sleep = {main="Bunzi's Rod",sub="Ammurapi Shield",range="Ullr",ammo=empty,
+	sets.midcast.Sleep = {main="Crocea Mors",sub="Ammurapi Shield",range="Ullr",ammo=empty,
 		head="Leth. Chappel +3",neck="Dls. Torque +2",ear1="Snotra Earring",ear2="Leth. Earring +1",
 		body="Lethargy Sayon +3",hands="Leth. Ganth. +3",ring1="Stikini Ring",ring2="Stikini Ring",
 		back=gear.int_enfeebling_jse_back,waist="Obstin. Sash",legs="Leth. Fuseau +3",feet="Leth. Houseaux +3"}
@@ -266,7 +266,7 @@ function init_gear_sets()
 	sets.midcast.Dia = set_combine(sets.midcast.Sleep, sets.TreasureHunter)
 	sets.midcast.Diaga = set_combine(sets.midcast.Sleep, sets.TreasureHunter)
 
-	sets.midcast.Sleep.Resistant = {main="Bunzi's Rod",sub="Ammurapi Shield",range="Ullr",ammo=empty,
+	sets.midcast.Sleep.Resistant = {main="Crocea Mors",sub="Ammurapi Shield",range="Ullr",ammo=empty,
 		head="Viti. Chapeau +4",neck="Dls. Torque +2",ear1="Snotra Earring",ear2="Leth. Earring +1",
 		body="Atrophy Tabard +4",hands="Leth. Ganth. +3",ring1="Stikini Ring",ring2="Stikini Ring",
 		back=gear.int_enfeebling_jse_back,waist="Obstin. Sash",legs="Atro. Tights +4",feet="Viti. Boots +4"}
@@ -274,16 +274,16 @@ function init_gear_sets()
 	sets.midcast.Bind.Resistant = sets.midcast.Sleep.Resistant
 	sets.midcast.Break.Resistant = sets.midcast.Sleep.Resistant
 
-	sets.midcast.Sleep.DW = {main="Bunzi's Rod",sub="Maxentius"}
+	sets.midcast.Sleep.DW = {main="Crocea Mors",sub="Bunzi's Rod"}
 	sets.midcast.Bind.DW = sets.midcast.Sleep.DW
 	sets.midcast.Break.DW = sets.midcast.Sleep.DW
 
 	-- Dispel +1: removes two effects
 	sets.midcast.Dispel = set_combine(sets.midcast.Sleep.Resistant, {})
 
-	sets.midcast.Dispel.DW = {main="Bunzi's Rod",sub="Maxentius"}
+	sets.midcast.Dispel.DW = {main="Crocea Mors",sub="Bunzi's Rod"}
 	sets.midcast.Dispelga = set_combine(sets.midcast.Dispel, {})
-	sets.midcast.Dispelga.DW = {main="Bunzi's Rod",sub="Maxentius"}
+	sets.midcast.Dispelga.DW = {main="Crocea Mors",sub="Bunzi's Rod"}
 
 	-- Enfeebling skill 586
 	sets.midcast.Frazzle = set_combine(sets.midcast['Enfeebling Magic'], {})
@@ -295,7 +295,7 @@ function init_gear_sets()
 	sets.midcast.Distract.Resistant = sets.midcast.Frazzle.Resistant
 
 	sets.midcast['Frazzle II'] = sets.midcast.Frazzle.Resistant
-	sets.midcast.Frazzle.DW = {main="Bunzi's Rod",sub="Maxentius"}
+	sets.midcast.Frazzle.DW = {main="Crocea Mors",sub="Bunzi's Rod"}
 	sets.midcast.Distract.DW = sets.midcast.Frazzle.DW
 
 	sets.midcast.Addle = set_combine(sets.midcast['Enfeebling Magic'], {})
@@ -308,7 +308,7 @@ function init_gear_sets()
 	sets.midcast.Paralyze.Resistant = sets.midcast.Addle.Resistant
 	sets.midcast.Slow.Resistant = sets.midcast.Addle.Resistant
 
-	sets.midcast.Addle.DW = {main="Bunzi's Rod",sub="Maxentius"}
+	sets.midcast.Addle.DW = {main="Crocea Mors",sub="Bunzi's Rod"}
 	sets.midcast.Paralyze.DW = sets.midcast.Addle.DW
 	sets.midcast.Slow.DW = sets.midcast.Addle.DW
 
@@ -316,7 +316,7 @@ function init_gear_sets()
 
 	sets.midcast.Gravity.Resistant = set_combine(sets.midcast.Sleep.Resistant, {})
 
-	sets.midcast.Gravity.DW = {main="Bunzi's Rod",sub="Maxentius"}
+	sets.midcast.Gravity.DW = {main="Crocea Mors",sub="Bunzi's Rod"}
 
 	sets.midcast.Poison = sets.midcast.Gravity
 	sets.midcast.Poison.Resistant = sets.midcast.Gravity.Resistant
@@ -330,7 +330,7 @@ function init_gear_sets()
 
 	sets.midcast.Silence.Resistant = set_combine(sets.midcast['Enfeebling Magic'].Resistant, {})
 
-	sets.midcast.Silence.DW = {main="Bunzi's Rod",sub="Maxentius"}
+	sets.midcast.Silence.DW = {main="Crocea Mors",sub="Bunzi's Rod"}
 
 	sets.midcast['Elemental Magic'] = {main="Bunzi's Rod",sub="Ammurapi Shield",ammo="Pemphredo Tathlum",
 		head="Leth. Chappel +3",neck="Sanctity Necklace",ear1="Snotra Earring",ear2="Leth. Earring +1",
@@ -387,7 +387,7 @@ function init_gear_sets()
 
 	sets.midcast.Stun.Resistant = set_combine(sets.midcast['Absorb-TP'].Resistant, {})
 
-	sets.midcast.Stun.DW = {main="Bunzi's Rod",sub="Maxentius"}
+	sets.midcast.Stun.DW = {main="Crocea Mors",sub="Bunzi's Rod"}
 
 	sets.buff.Saboteur = {hands="Leth. Ganth. +3"}	-- Saboteur +14
 

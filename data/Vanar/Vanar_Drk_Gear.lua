@@ -57,7 +57,7 @@ function init_gear_sets()
 	-- FC 36
 	sets.precast.FC = {
 		head="Nyame Helm",ear1="Loquac. Earring",ear2="Etiolation Earring",
-		body="Fall. Cuirass +2",hands="Nyame Gauntlets",ring1="Prolix Ring",ring2="Naji's Loop",
+		body="Fall. Cuirass +2",hands="Sworn Gauntlets",ring1="Prolix Ring",ring2="Naji's Loop",
 		back=gear.fc_jse_back,waist="Flume Belt",legs="Enif Cosciales",feet="Odyssean Greaves"}
 
 	-- FC 36; Dark magic casting time -11%
@@ -114,7 +114,7 @@ function init_gear_sets()
 	sets.precast.WS = {ammo="Coiste Bodhar",
 			head="Heath. Bur. +3",neck="Rep. Plat. Medal",ear1="Alabaster Earring",ear2="Moonshade Earring",
 			body="Ignominy Cuirass +3",hands="Nyame Gauntlets",ring1="Epaminondas's Ring",ring2="Karieyh Ring",
-			back=gear.str_wsd_jse_back,waist="Sailfi Belt +1",legs="Nyame Flanchard",feet="Heath. Sollerets +3"}
+			back=gear.str_wsd_jse_back,waist="Sailfi Belt +1",legs="Fall Flanchard +4",feet="Heath. Sollerets +3"}
 
 	sets.precast.WS.SomeAcc = set_combine(sets.precast.WS, {head="Heath. Bur. +3"})
 	sets.precast.WS.Acc = set_combine(sets.precast.WS.SomeAcc, {})
@@ -122,12 +122,10 @@ function init_gear_sets()
 	sets.precast.WS.Fodder = set_combine(sets.precast.WS, {})
 
 	-- fTP-replicating multi-hit WS: fTP gorget/belt and multi-attack over WSD
-	sets.precast.WS.MultiHit = set_combine(sets.precast.WS, {
-		head="Heath. Bur. +3",neck="Fotia Gorget",ear2="Brutal Earring",
-		body="Nyame Mail",hands="Sulev. Gauntlets +2",waist="Fotia Belt",legs="Ig. Flanchard +4"})
-	sets.precast.WS.MultiHit.SomeAcc = set_combine(sets.precast.WS.MultiHit, {ear2="Heathen's Earring"})
+	sets.precast.WS.MultiHit = set_combine(sets.precast.WS, {})
+	sets.precast.WS.MultiHit.SomeAcc = set_combine(sets.precast.WS.MultiHit, {})
 	sets.precast.WS.MultiHit.Acc = set_combine(sets.precast.WS.MultiHit.SomeAcc, {})
-	sets.precast.WS.MultiHit.FullAcc = set_combine(sets.precast.WS.MultiHit.Acc, {hands="Heath. Gauntlets +3",legs="Heath. Flanchard +3"})
+	sets.precast.WS.MultiHit.FullAcc = set_combine(sets.precast.WS.MultiHit.Acc, {})
 	sets.precast.WS.MultiHit.Fodder = set_combine(sets.precast.WS.MultiHit, {})
 
 
@@ -168,11 +166,11 @@ function init_gear_sets()
 	sets.precast.WS['Insurgency'].FullAcc = set_combine(sets.precast.WS.FullAcc, {})
 	sets.precast.WS['Insurgency'].Fodder = set_combine(sets.precast.WS.Fodder, {})
 
-	sets.precast.WS['Entropy'] = set_combine(sets.precast.WS.MultiHit, {})
-	sets.precast.WS['Entropy'].SomeAcc = set_combine(sets.precast.WS.MultiHit.SomeAcc, {})
-	sets.precast.WS['Entropy'].Acc = set_combine(sets.precast.WS.MultiHit.Acc, {})
-	sets.precast.WS['Entropy'].FullAcc = set_combine(sets.precast.WS.MultiHit.FullAcc, {})
-	sets.precast.WS['Entropy'].Fodder = set_combine(sets.precast.WS.MultiHit.Fodder, {})
+	sets.precast.WS['Entropy'] = set_combine(sets.precast.WS.MultiHit, {neck="Fotia Gorget",waist="Fotia Belt",})
+	sets.precast.WS['Entropy'].SomeAcc = set_combine(sets.precast.WS.MultiHit.SomeAcc, {neck="Fotia Gorget",waist="Fotia Belt",})
+	sets.precast.WS['Entropy'].Acc = set_combine(sets.precast.WS.MultiHit.Acc, {neck="Fotia Gorget",waist="Fotia Belt",})
+	sets.precast.WS['Entropy'].FullAcc = set_combine(sets.precast.WS.MultiHit.FullAcc, {neck="Fotia Gorget",waist="Fotia Belt",})
+	sets.precast.WS['Entropy'].Fodder = set_combine(sets.precast.WS.MultiHit.Fodder, {neck="Fotia Gorget",waist="Fotia Belt",})
 
 	sets.precast.WS['Resolution'] = set_combine(sets.precast.WS.MultiHit, {})
 	sets.precast.WS['Resolution'].SomeAcc = set_combine(sets.precast.WS.MultiHit.SomeAcc, {})
@@ -233,7 +231,7 @@ function init_gear_sets()
 		hands="Sakpata's Gauntlets",
 		legs="Ig. Flanchard +4",
 		feet="Sakpata's Leggings",
-		neck="Asperity Necklace",
+		neck="Vim Torque +1",
 		waist="Sailfi Belt +1",
 		left_ear="Alabaster Earring",
 		right_ear="Brutal Earring",
@@ -322,9 +320,9 @@ buff_spell_lists = {
 	Auto = { --Options for When are: Always, Engaged, Idle, OutOfCombat, Combat
 		{Name='Dread Spikes',	Buff='Dread Spikes',	SpellID=277,	When='Always'},
 		{Name='Endark II',		Buff='Endark',			SpellID=856,	When='Always'},
-		-- {Name='Absorb-STR',		Buff='STR Boost',		SpellID=266,	When='Combat'},
-		-- {Name='Absorb-ACC',		Buff='Accuracy Boost',	SpellID=242,	When='Combat'},
-		-- {Name='Drain III',		Buff='Max HP Boost',	SpellID=880,	When='Combat'},
+		{Name='Absorb-STR',		Buff='STR Boost',		SpellID=266,	When='Combat'},
+		{Name='Absorb-ACC',		Buff='Accuracy Boost',	SpellID=242,	When='Combat'},
+		{Name='Drain III',		Buff='Max HP Boost',	SpellID=880,	When='Combat'},
 	},
 
 	
