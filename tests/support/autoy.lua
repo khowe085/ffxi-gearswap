@@ -42,6 +42,18 @@ function autoy.boot(options)
     return gs
 end
 
+-- The damage of a weapon skill landing on the toad, as the server tells it: Autoy's unless fields.actor names another
+-- actor, and a trust's or a monster's move when fields.category is 11. fields.closes is the add-effect message of the
+-- skillchain it closes, if it closes one (288 for Light, 293 for Fusion and so on).
+function autoy.lands(gs, name, fields)
+    fields = fields or {}
+    local category = fields.category or 3
+    local moves = category == 11 and gs.user.res.monster_abilities or gs.user.res.weapon_skills
+    gs:send_action_packet({actor_id = fields.actor, category = category, param = moves:with('en', name).id,
+        targets = {{id = gs.game.monster.id, actions = {{message = 185, param = 1000, reaction = 0, animation = 0,
+        effect = 0, stagger = 0, has_add_effect = fields.closes ~= nil, add_effect_message = fields.closes or 0}}}}})
+end
+
 -- How many times the line is among the lines given (typed text, commands, chat).
 function autoy.count(lines, line)
     local count = 0

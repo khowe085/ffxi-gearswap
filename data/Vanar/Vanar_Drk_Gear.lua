@@ -38,7 +38,7 @@ function init_gear_sets()
 	sets.precast.JA['Souleater'] = {}
 	sets.precast.JA['Weapon Bash'] = {hands="Ig. Gauntlets +3"}
 	sets.precast.JA['Nether Void'] = {legs="Heath. Flanchard +3"}
-	sets.precast.JA['Blood Weapon'] = {body="Fall. Cuirass +2"}
+	sets.precast.JA['Blood Weapon'] = {body="Fall. Cuirass +4"}
 	sets.precast.JA['Dark Seal'] = {head="Fall. Burgeonet +3"}
 	sets.precast.JA['Last Resort'] = {}
 
@@ -57,7 +57,7 @@ function init_gear_sets()
 	-- FC 36
 	sets.precast.FC = {
 		head="Nyame Helm",ear1="Loquac. Earring",ear2="Etiolation Earring",
-		body="Fall. Cuirass +2",hands="Nyame Gauntlets",ring1="Prolix Ring",ring2="Naji's Loop",
+		body="Fall. Cuirass +4",hands="Sworn Gauntlets",ring1="Prolix Ring",ring2="Naji's Loop",
 		back=gear.fc_jse_back,waist="Flume Belt",legs="Enif Cosciales",feet="Odyssean Greaves"}
 
 	-- FC 36; Dark magic casting time -11%
@@ -78,7 +78,7 @@ function init_gear_sets()
 
 	sets.midcast['Enfeebling Magic'] = {ammo="Pemphredo Tathlum",
 		head="Heath. Bur. +3",neck="Sanctity Necklace",ear1="Alabaster Earring",ear2="Heathen's Earring",
-		body="Ignominy Cuirass +3",hands="Heath. Gauntlets +3",ring1="Stikini Ring",ring2="Stikini Ring",
+		body="Ig. Cuirass +4",hands="Heath. Gauntlets +3",ring1="Stikini Ring",ring2="Stikini Ring",
 		back=gear.fc_jse_back,waist="Eschan Stone",legs="Heath. Flanchard +3",feet="Ig. Sollerets +3"}
 
 	-- Dread Spikes scales with max HP; Heath. Cuirass +3 potency +45%
@@ -92,7 +92,7 @@ function init_gear_sets()
 
 	sets.midcast.Stun = set_combine(sets.midcast['Dark Magic'], {})
 
-	sets.midcast.Drain = set_combine(sets.midcast['Dark Magic'], {})
+	sets.midcast.Drain = set_combine(sets.midcast['Dark Magic'], { back="Niht Mantle"})
 
 	--sets.DrainWeapon = {main="Misanthropy",sub="Alber Strap"}
 	--sets.AbsorbWeapon = {main="Liberator",sub="Khonsu",range="Ullr",ammo=empty}
@@ -113,8 +113,8 @@ function init_gear_sets()
 	-- WSD-heavy for single-hit and non-replicating WS, where WSD only lands on the first hit
 	sets.precast.WS = {ammo="Coiste Bodhar",
 			head="Heath. Bur. +3",neck="Rep. Plat. Medal",ear1="Alabaster Earring",ear2="Moonshade Earring",
-			body="Ignominy Cuirass +3",hands="Nyame Gauntlets",ring1="Epaminondas's Ring",ring2="Karieyh Ring",
-			back=gear.str_wsd_jse_back,waist="Sailfi Belt +1",legs="Nyame Flanchard",feet="Heath. Sollerets +3"}
+			body="Ig. Cuirass +4",hands="Nyame Gauntlets",ring1="Epaminondas's Ring",ring2="Karieyh Ring",
+			back=gear.str_wsd_jse_back,waist="Sailfi Belt +1",legs="Fall. Flanchard +4",feet="Heath. Sollerets +3"}
 
 	sets.precast.WS.SomeAcc = set_combine(sets.precast.WS, {head="Heath. Bur. +3"})
 	sets.precast.WS.Acc = set_combine(sets.precast.WS.SomeAcc, {})
@@ -122,12 +122,10 @@ function init_gear_sets()
 	sets.precast.WS.Fodder = set_combine(sets.precast.WS, {})
 
 	-- fTP-replicating multi-hit WS: fTP gorget/belt and multi-attack over WSD
-	sets.precast.WS.MultiHit = set_combine(sets.precast.WS, {
-		head="Heath. Bur. +3",neck="Fotia Gorget",ear2="Brutal Earring",
-		body="Nyame Mail",hands="Sulev. Gauntlets +2",waist="Fotia Belt",legs="Ig. Flanchard +4"})
-	sets.precast.WS.MultiHit.SomeAcc = set_combine(sets.precast.WS.MultiHit, {ear2="Heathen's Earring"})
+	sets.precast.WS.MultiHit = set_combine(sets.precast.WS, {})
+	sets.precast.WS.MultiHit.SomeAcc = set_combine(sets.precast.WS.MultiHit, {})
 	sets.precast.WS.MultiHit.Acc = set_combine(sets.precast.WS.MultiHit.SomeAcc, {})
-	sets.precast.WS.MultiHit.FullAcc = set_combine(sets.precast.WS.MultiHit.Acc, {hands="Heath. Gauntlets +3",legs="Heath. Flanchard +3"})
+	sets.precast.WS.MultiHit.FullAcc = set_combine(sets.precast.WS.MultiHit.Acc, {})
 	sets.precast.WS.MultiHit.Fodder = set_combine(sets.precast.WS.MultiHit, {})
 
 
@@ -168,11 +166,11 @@ function init_gear_sets()
 	sets.precast.WS['Insurgency'].FullAcc = set_combine(sets.precast.WS.FullAcc, {})
 	sets.precast.WS['Insurgency'].Fodder = set_combine(sets.precast.WS.Fodder, {})
 
-	sets.precast.WS['Entropy'] = set_combine(sets.precast.WS.MultiHit, {})
-	sets.precast.WS['Entropy'].SomeAcc = set_combine(sets.precast.WS.MultiHit.SomeAcc, {})
-	sets.precast.WS['Entropy'].Acc = set_combine(sets.precast.WS.MultiHit.Acc, {})
-	sets.precast.WS['Entropy'].FullAcc = set_combine(sets.precast.WS.MultiHit.FullAcc, {})
-	sets.precast.WS['Entropy'].Fodder = set_combine(sets.precast.WS.MultiHit.Fodder, {})
+	sets.precast.WS['Entropy'] = set_combine(sets.precast.WS.MultiHit, {neck="Fotia Gorget",waist="Fotia Belt",})
+	sets.precast.WS['Entropy'].SomeAcc = set_combine(sets.precast.WS.MultiHit.SomeAcc, {neck="Fotia Gorget",waist="Fotia Belt",})
+	sets.precast.WS['Entropy'].Acc = set_combine(sets.precast.WS.MultiHit.Acc, {neck="Fotia Gorget",waist="Fotia Belt",})
+	sets.precast.WS['Entropy'].FullAcc = set_combine(sets.precast.WS.MultiHit.FullAcc, {neck="Fotia Gorget",waist="Fotia Belt",})
+	sets.precast.WS['Entropy'].Fodder = set_combine(sets.precast.WS.MultiHit.Fodder, {neck="Fotia Gorget",waist="Fotia Belt",})
 
 	sets.precast.WS['Resolution'] = set_combine(sets.precast.WS.MultiHit, {})
 	sets.precast.WS['Resolution'].SomeAcc = set_combine(sets.precast.WS.MultiHit.SomeAcc, {})
@@ -211,7 +209,7 @@ function init_gear_sets()
 
 	-- Idle sets
 
-	sets.idle = {ammo="Coiste Bodhar", neck="Sibyl Scarf",
+	sets.idle = {ammo="Coiste Bodhar", neck="Vim torque +1",
 		head="Crepuscular Helm",ear1="Alabaster Earring",ear2="Etiolation Earring",
 		body="Crepuscular Mail",hands="Sulev. Gauntlets +2",ring1="Murky Ring",ring2="Karieyh Ring",
 		back=gear.stp_jse_back,waist="Sailfi Belt +1",feet="Nyame Sollerets"}
@@ -227,15 +225,13 @@ function init_gear_sets()
 
 	-- Engaged sets
 	sets.engaged = {
-		main="Foenaria",
-		sub="Dilet.'s Grip +1",
 		ammo="Coiste Bodhar",
 		head="Flam. Zucchetto +2",
-		body="Crepuscular Mail",
-		hands="Sulev. Gauntlets +2",
+		body="Sakpata's Plate",
+		hands="Sakpata's Gauntlets",
 		legs="Ig. Flanchard +4",
-		feet="Flam. Gambieras +2",
-		neck="Asperity Necklace",
+		feet="Sakpata's Leggings",
+		neck="Vim Torque +1",
 		waist="Sailfi Belt +1",
 		left_ear="Alabaster Earring",
 		right_ear="Brutal Earring",
@@ -296,20 +292,42 @@ function select_default_macro_book()
 end
 
 AutoWS_List = {
-	['Foenaria'] = { { 'Origin', 1000 }, { 'Origin', 1750 }, { 'Origin', 2750 }, { 'Origin', 'AM2' }, { 'Origin', 'AM3' } },
+	['Foenaria'] = { { 'Origin', 1000 }, { 'Origin', 1750 }, { 'Origin', 2750 }, { 'Origin', 'AM2' }, { 'Origin', 'AM3' }, { { 'Origin', 'Origin', 'Origin' }, 1000 } },
 	['Empy'] = { { 'Torcleaver', 1000 }, { 'Torcleaver', 1750 }, { 'Torcleaver', 2750 }, { 'Torcleaver', 'AM2' }, { 'Torcleaver', 'AM3' } },
 	['Montante'] = { { 'Torcleaver', 1000 }, { 'Torcleaver', 1750 }, { 'Torcleaver', 2750 } },
 	['Naegling'] = { { 'Savage Blade', 1000 }, { 'Savage Blade', 1750 }, { 'Savage Blade', 2750 } },
 	['Loxotic'] = { { 'Judgment', 1000 }, { 'Judgment', 1750 }, { 'Judgment', 2750 } },
 }
 
+--gs c toggle AutoXP; the Auto XP comment in User-Globals.lua says what each field does. Its WS needs the Foenaria weapon set.
+AutoXP_Settings = {
+	Trusts = 'AutoXp',
+	Healer = 'Yoran-Oran (UC)',
+	HealerMPP = 10,
+	Buffs = 'AutoXp',
+	WS = 'Origin > Origin > Origin 1000',
+	Pull = {'Bio II'},
+	PullRange = 20,
+	Debuffs = {'Stun'},
+	Heal = {'Drain III', 'Drain II'},
+	HealHPP = 49,
+	HealSeconds = 0,
+	Mana = {},
+	ManaMPP = 30,
+}
+
 buff_spell_lists = {
-	Auto = { --Options for When are: Always, Engaged, Idle, OutOfCombat, Combat
+	Auto = {
+		{Name='Dread Spikes',	Buff='Dread Spikes',	SpellID=277,	When='Idle'},
+		{Name='Endark II',		Buff='Endark',			SpellID=856,	When='Always'},
+	},
+
+	AutoXp = { --Options for When are: Always, Engaged, Idle, OutOfCombat, Combat
 		{Name='Dread Spikes',	Buff='Dread Spikes',	SpellID=277,	When='Always'},
 		{Name='Endark II',		Buff='Endark',			SpellID=856,	When='Always'},
 		{Name='Absorb-STR',		Buff='STR Boost',		SpellID=266,	When='Combat'},
 		{Name='Absorb-ACC',		Buff='Accuracy Boost',	SpellID=242,	When='Combat'},
-		{Name='Drain II',		Buff='Max HP Boost',	SpellID=880,	When='Combat'},
+		{Name='Drain III',		Buff='Max HP Boost',	SpellID=880,	When='Combat'},
 	},
 
 	Default = {
@@ -318,8 +336,9 @@ buff_spell_lists = {
 	},
 }
 
---Drains wait for Nether Void, then Dark Seal, each used first when it is ready and its buff is down; one on
---recast is passed over, and with neither to use the drain goes out at once.
+--Drains wait for Nether Void, then Dark Seal, used first when both are ready; one whose buff is up, or that the
+--character doesn't have, is left out. With either still on recast the drain goes out at once and both wait for a later
+--drain, which keeps their recasts in step.
 local drain_spells = S{'Drain','Drain II','Drain III'}
 local drain_abilities = {
 	{name='Nether Void', recast=91},
@@ -357,6 +376,7 @@ local function drain_chain_send(chain)
 	add_tick_delay(drain_chain_timeout)
 	local timeout = function()
 		if drain_chain == chain and chain.step_id == step_id then
+			add_to_chat(122, 'Drain chain: no answer to '..ability..' in '..drain_chain_timeout..' seconds, going on without it.')
 			chain.step = chain.step + 1
 			drain_chain_send(chain)
 		end
@@ -386,7 +406,9 @@ function user_job_filter_precast(spell, spellMap, eventArgs)
 	local recasts = windower.ffxi.get_ability_recasts()
 	local abilities = {}
 	for _, ability in ipairs(drain_abilities) do
-		if not buffactive[ability.name] and recasts[ability.recast] == 0 then
+		local recast = recasts[ability.recast]
+		if recast and not buffactive[ability.name] then
+			if recast >= latency then return end
 			abilities[#abilities + 1] = ability.name
 		end
 	end

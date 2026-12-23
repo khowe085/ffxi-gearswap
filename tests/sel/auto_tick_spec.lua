@@ -1,4 +1,5 @@
 local autoy = require('autoy')
+local commy = require('commy')
 local harness = require('harness')
 
 -- Sel's tick, as AutoBuffMode shows it: under the Auto list, a red mage's first act is Refresh III on itself.
@@ -113,6 +114,20 @@ describe('Sel\'s tick', function()
         gs.user.user_job_tick = function() return false end
         gs:play(1)
         assert.same({{action = 'Fire', target = 'Apex Toad'}}, gs:action_entries())
+    end)
+
+    -- A cancelled action sets no next_cast, so nothing else holds the tick back from sending it again.
+    it('waits half a second to send again an action a precast filter cancelled', function()
+        local gs = boot()
+        gs.user.user_job_filter_precast = function(spell, spellMap, eventArgs)
+            if spell.english == 'Refresh III' then
+                eventArgs.cancel = true
+            end
+        end
+        local sent = commy.record_input_times(gs, '/ma "Refresh III" <me>')
+        gs:play(3)
+        assert.is_true(#sent >= 3)
+        assert.is_true(commy.shortest_gap(sent) >= 0.5)
     end)
 
     it('skips user_job_tick while invisible', function()

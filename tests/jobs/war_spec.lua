@@ -134,6 +134,13 @@ describe('WAR\'s weapon skill under Auto Buff Mode', function()
         assert.same({'Resolution'}, gs:actions())
     end)
 
+    it('goes out 1.1 seconds after a Warcry that never took', function()
+        gs:type('/ws "Resolution" <t>')
+        assert.same({'Warcry'}, gs:actions())
+        gs:advance(1.15)
+        assert.same({'Resolution'}, gs:actions())
+    end)
+
     it('goes out at once with Warcry up', function()
         gs:gain_buff('Warcry')
         gs:type('/ws "Resolution" <t>')

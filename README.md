@@ -12,10 +12,10 @@ Every mode below can be changed in game with `//gs c toggle <Mode>` (on/off mode
 | `!F7` | set | DefenseMode Resist | Turns on the resist defense set |
 | `!^F7` | cycle | ResistDefenseMode | MEVA, then per job |
 | `F9` | cycle | Weapons | The job file's weapon sets |
-| `^F9` | cycle | AutoWS | OFF, then the current weapon set's `AutoWS_List` choices; back to OFF on a weapon change |
+| `^F9` | cycle | AutoWS | OFF, then the current weapon set's `AutoWS_List` choices; back to OFF on a weapon change, unless AutoXP is on and the new weapon set has its WS choice. A choice that lists weapon skills is a skillchain: each next one goes once a window is open that it would complete, the first opens again otherwise, and Absorb-TP comes before the last one when TP is short of 1000 by more than your last melee round gave; within a round of it, the last one waits for the TP |
 | `!F9` | toggle | UnlockWeapons | off, on (RDM starts on). Lets sets change main and sub out of combat; while engaged they stay put |
 | `@F9` | cycle | RangedMode | Set per job |
-| `F10` | cycle | AutoBuffMode | Off, Auto, then the job's other buff lists |
+| `F10` | cycle | AutoBuffMode | Off, Auto, then the job's other buff lists. Spells wait while Auto WS has a weapon skill ready, for 10 seconds at most |
 | `^F10` | cycle | AutoFoodMode | Off, then the job's `food_lists` entries |
 | `!F10` | toggle | AutoStunMode | off, on |
 | `!^F10` | toggle | AutoNukeMode | off, on |
@@ -30,7 +30,7 @@ Every mode below can be changed in game with `//gs c toggle <Mode>` (on/off mode
 | `@F12` | cycle | IdleMode | Set per job |
 | `@ScrollLock` | cycle | Passive | None, then per job |
 
-F8 is left free for the game's nearest-enemy targeting. WeaponskillMode has no key or alias: it stays on Match, which picks the weapon skill set named for the current OffenseMode (or RangedMode, for a ranged weapon skill) and Normal otherwise. Each Vanar gear file lists its offense modes as weapon skill modes after Match, because Match only takes a mode the list holds.
+F8 is left free for the game's nearest-enemy targeting, which AutoXP presses to find its next monster. WeaponskillMode has no key or alias: it stays on Match, which picks the weapon skill set named for the current OffenseMode (or RangedMode, for a ranged weapon skill) and Normal otherwise. Each Vanar gear file lists its offense modes as weapon skill modes after Match, because Match only takes a mode the list holds.
 
 Other keys for every job: `Pause` runs `gs c update user`, `!@^F12` reloads GearSwap, `!@^Pause` runs `gs org`, `!@^Backspace` runs `gs c buffup`.
 
@@ -55,6 +55,7 @@ Their other keys use job abilities or spells directly and change no mode.
 | AutoWSBuff | on, off | Uses Last Resort, Berserk, Warcry or Aggressor before a weaponskill in the job file's `ws_buff_list` |
 | AutoWSRestore | on, off | Lets AutoWS use Sanguine Blade, Catastrophe, Entropy or Mystic Boon at low HP or MP |
 | AutoWSMode | off, on | Only drives RngHelper's ranged auto-ws, and stays off without RngHelper |
+| AutoXP | off, on | Pulls and fights nearby monsters from the gear file's `AutoXP_Settings` (the Auto XP comment in `User-Globals.lua` lists its fields): sets AutoTrustMode, AutoBuffMode and AutoWS from it where they offer its values, calls missing trusts (going on without one on recast, or one two calls didn't bring in), presses F8, uses Pull (the first ready one, for a list) on an unclaimed monster in range and engages it once claimed. Engaged, it uses its Debuffs on the monster, each once, after buffs and ahead of AutoWS, but behind a skillchain's later steps. Between pulls it dismisses and calls again a healer trust low on MP; once HP stays low, Heal goes first whenever it's ready: for a list, the first one you can cast, waited for on recast; on you, or at the monster when it can't go on you, as Drain can't. While a Heal that goes on you can be cast, no pull goes out until HP is back above HealHPP. Engaged at or under ManaMPP, Mana comes next after Heal: the first on its list that can go now, ahead of buffs, debuffs and AutoWS. Off puts the three modes back; zoning or dying turns it off |
 | RngHelper, RngHelperQuickDraw | off, on | Ranged attack helper |
 | AutoLockstyle, ReEquip | on, off | Lockstyle on load and weapon change, re-equip weapons when bare |
 | AutoArts | off, on | Composure, Light or Dark Arts, Afflatus Solace and Addendum upkeep. Off stops them entirely, AutoBuffMode and `gs c buffup` included |
