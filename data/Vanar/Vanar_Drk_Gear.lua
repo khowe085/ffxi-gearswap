@@ -38,7 +38,7 @@ function init_gear_sets()
 	sets.precast.JA['Souleater'] = {}
 	sets.precast.JA['Weapon Bash'] = {hands="Ig. Gauntlets +3"}
 	sets.precast.JA['Nether Void'] = {legs="Heath. Flanchard +3"}
-	sets.precast.JA['Blood Weapon'] = {body="Fall. Cuirass +2"}
+	sets.precast.JA['Blood Weapon'] = {body="Fall. Cuirass +4"}
 	sets.precast.JA['Dark Seal'] = {head="Fall. Burgeonet +3"}
 	sets.precast.JA['Last Resort'] = {}
 
@@ -57,7 +57,7 @@ function init_gear_sets()
 	-- FC 36
 	sets.precast.FC = {
 		head="Nyame Helm",ear1="Loquac. Earring",ear2="Etiolation Earring",
-		body="Fall. Cuirass +2",hands="Sworn Gauntlets",ring1="Prolix Ring",ring2="Naji's Loop",
+		body="Fall. Cuirass +4",hands="Sworn Gauntlets",ring1="Prolix Ring",ring2="Naji's Loop",
 		back=gear.fc_jse_back,waist="Flume Belt",legs="Enif Cosciales",feet="Odyssean Greaves"}
 
 	-- FC 36; Dark magic casting time -11%
@@ -78,7 +78,7 @@ function init_gear_sets()
 
 	sets.midcast['Enfeebling Magic'] = {ammo="Pemphredo Tathlum",
 		head="Heath. Bur. +3",neck="Sanctity Necklace",ear1="Alabaster Earring",ear2="Heathen's Earring",
-		body="Ignominy Cuirass +3",hands="Heath. Gauntlets +3",ring1="Stikini Ring",ring2="Stikini Ring",
+		body="Ig. Cuirass +4",hands="Heath. Gauntlets +3",ring1="Stikini Ring",ring2="Stikini Ring",
 		back=gear.fc_jse_back,waist="Eschan Stone",legs="Heath. Flanchard +3",feet="Ig. Sollerets +3"}
 
 	-- Dread Spikes scales with max HP; Heath. Cuirass +3 potency +45%
@@ -92,7 +92,7 @@ function init_gear_sets()
 
 	sets.midcast.Stun = set_combine(sets.midcast['Dark Magic'], {})
 
-	sets.midcast.Drain = set_combine(sets.midcast['Dark Magic'], {})
+	sets.midcast.Drain = set_combine(sets.midcast['Dark Magic'], { back="Niht Mantle"})
 
 	--sets.DrainWeapon = {main="Misanthropy",sub="Alber Strap"}
 	--sets.AbsorbWeapon = {main="Liberator",sub="Khonsu",range="Ullr",ammo=empty}
@@ -113,8 +113,8 @@ function init_gear_sets()
 	-- WSD-heavy for single-hit and non-replicating WS, where WSD only lands on the first hit
 	sets.precast.WS = {ammo="Coiste Bodhar",
 			head="Heath. Bur. +3",neck="Rep. Plat. Medal",ear1="Alabaster Earring",ear2="Moonshade Earring",
-			body="Ignominy Cuirass +3",hands="Nyame Gauntlets",ring1="Epaminondas's Ring",ring2="Karieyh Ring",
-			back=gear.str_wsd_jse_back,waist="Sailfi Belt +1",legs="Fall Flanchard +4",feet="Heath. Sollerets +3"}
+			body="Ig. Cuirass +4",hands="Nyame Gauntlets",ring1="Epaminondas's Ring",ring2="Karieyh Ring",
+			back=gear.str_wsd_jse_back,waist="Sailfi Belt +1",legs="Fall. Flanchard +4",feet="Heath. Sollerets +3"}
 
 	sets.precast.WS.SomeAcc = set_combine(sets.precast.WS, {head="Heath. Bur. +3"})
 	sets.precast.WS.Acc = set_combine(sets.precast.WS.SomeAcc, {})
@@ -209,7 +209,7 @@ function init_gear_sets()
 
 	-- Idle sets
 
-	sets.idle = {ammo="Coiste Bodhar", neck="Sibyl Scarf",
+	sets.idle = {ammo="Coiste Bodhar", neck="Vim torque +1",
 		head="Crepuscular Helm",ear1="Alabaster Earring",ear2="Etiolation Earring",
 		body="Crepuscular Mail",hands="Sulev. Gauntlets +2",ring1="Murky Ring",ring2="Karieyh Ring",
 		back=gear.stp_jse_back,waist="Sailfi Belt +1",feet="Nyame Sollerets"}
@@ -304,7 +304,7 @@ AutoXP_Settings = {
 	Trusts = 'AutoXp',
 	Healer = 'Yoran-Oran (UC)',
 	HealerMPP = 10,
-	Buffs = 'Auto',
+	Buffs = 'AutoXp',
 	WS = 'Origin > Origin > Origin 1000',
 	Pull = {'Bio II'},
 	PullRange = 20,
@@ -317,15 +317,18 @@ AutoXP_Settings = {
 }
 
 buff_spell_lists = {
-	Auto = { --Options for When are: Always, Engaged, Idle, OutOfCombat, Combat
+	Auto = {
+		{Name='Dread Spikes',	Buff='Dread Spikes',	SpellID=277,	When='Idle'},
+		{Name='Endark II',		Buff='Endark',			SpellID=856,	When='Always'},
+	},
+
+	AutoXp = { --Options for When are: Always, Engaged, Idle, OutOfCombat, Combat
 		{Name='Dread Spikes',	Buff='Dread Spikes',	SpellID=277,	When='Always'},
 		{Name='Endark II',		Buff='Endark',			SpellID=856,	When='Always'},
 		{Name='Absorb-STR',		Buff='STR Boost',		SpellID=266,	When='Combat'},
 		{Name='Absorb-ACC',		Buff='Accuracy Boost',	SpellID=242,	When='Combat'},
 		{Name='Drain III',		Buff='Max HP Boost',	SpellID=880,	When='Combat'},
 	},
-
-	
 
 	Default = {
 		{Name='Dread Spikes',	Buff='Dread Spikes',	SpellID=277,	Reapply=false},

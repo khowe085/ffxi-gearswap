@@ -125,7 +125,8 @@ function init_gear_sets()
 	-- FC 52 with Crocea Mors, 32 without, once Twilight Cloak takes the head and body
 	sets.precast.FC.Impact = set_combine(sets.precast.FullFC, {head=empty})
 	sets.precast.FC.Dispelga = set_combine(sets.precast.FC, {})
-
+	sets.precast.Stoneskin = set_combine(sets.precast.FC, {waist="Siegel Sash", legs="Doyen Pants"})
+	
 	sets.precast.WS = {
 		ammo="Coiste Bodhar",
 		head="Viti. Chapeau +4",
@@ -226,8 +227,8 @@ function init_gear_sets()
 	sets.midcast.Temper = sets.EnhancingSkill
 	sets.midcast.Enspell = sets.EnhancingSkill
 	sets.midcast.BoostStat = {hands="Viti. Gloves +4"}	-- Gain +30
-	-- Stoneskin +50: 400 HP absorbed
-	sets.midcast.Stoneskin = {neck="Nodens Gorget",waist="Siegel Sash"}
+	-- Stoneskin +80: 430 HP absorbed
+	sets.midcast.Stoneskin = {neck="Nodens Gorget",hands="Stone Mufflers",waist="Siegel Sash"}
 	sets.midcast.Protect = {}
 	sets.midcast.Shell = {}
 	-- Regen potency +9
